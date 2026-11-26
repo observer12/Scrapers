@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<!-- GIST Store category page excerpt, modeled on the live GPU page fetched
+2026-11-27 (store.gist.co.th/category/pc-gpu, 40 products). Each product is
+an <article class="product-card">; the link holds only the title, while the
+price and the stock pill sit beside it inside the article. An out-of-stock
+card carries <span class="stock-pill stock-out">สินค้าหมด</span> (Thai:
+"out of stock") next to its numeric price; a "Price on request" card shows
+Thai สอบถามราคา ("ask for price") instead of a number and yields no item.
+Real prices: MSI RTX 5060 8G VENTUS 2X OC ฿11,900 (in stock), GIGABYTE RTX
+5070 GAMING OC 12G ฿22,900 (out of stock) — both seen live on 2026-11-27. -->
+<html><head><title>PC GPU - GIST Store</title></head><body>
+<main>
+<article class="product-card">
+  <a class="product-card-link" href="/product/MSI-RTX-5060-8G-VENTUS-2X-OC"><h2>MSI GeForce RTX 5060 8G VENTUS 2X OC</h2></a>
+  <div class="price-row"><span class="price">฿11,900</span></div>
+</article>
+<article class="product-card">
+  <a class="product-card-link" href="/product/GIGABYTE-RTX-5070-GAMING-OC-12G"><h2>GIGABYTE GeForce RTX 5070 GAMING OC 12G</h2></a>
+  <span class="stock-pill stock-out">สินค้าหมด</span>
+  <div class="price-row"><span class="price">฿22,900</span></div>
+</article>
+<article class="product-card">
+  <a class="product-card-link" href="/product/ASUS-ROG-STRIX-RTX-5090-32G-GAMING-OC"><h2>ASUS ROG Strix GeForce RTX 5090 32G GAMING OC</h2></a>
+  <div class="price-row"><span class="price">สอบถามราคา</span></div>
+</article>
+</main>
+</body></html>

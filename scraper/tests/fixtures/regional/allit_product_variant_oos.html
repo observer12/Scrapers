@@ -1,0 +1,18 @@
+<!-- Synthetic fixture modeled on https://www.allithypermarket.com.my/products/asus-dual-amd-radeon-rx-9060-xt-8gb-gddr6-graphics-card-dual-rx9060xt-8g
+     (observed 2026-11-19 probe, re-verified 2026-11-20). Small representative excerpt, NOT a full real page.
+     Covers: variant-level out-of-stock — the 8GB variant (cheapest, RM1,329.00) is out of
+     stock while the 16GB variant (RM3,049.00) is in stock. The generic parser takes the
+     minimum JSON-LD price and the FIRST offer's availability, so it records the 8GB
+     variant as out of stock at RM1,329.00 and misses the in-stock 16GB variant: a known
+     limitation, documented in shops.yaml-snippet.yaml (needs a Shopify variant parser). -->
+<html><head>
+<script type="application/ld+json">{"@type": "Product",
+"name": "ASUS DUAL AMD Radeon RX 9060 XT 8GB/16GB GDDR6 Graphics Card | DUAL-RX9060XT-8G // DUAL-RX9060XT-16G",
+"offers": [
+  {"price": "1329.00", "priceCurrency": "MYR", "availability": "https://schema.org/OutOfStock"},
+  {"price": "3049.00", "priceCurrency": "MYR", "availability": "https://schema.org/InStock"}]}</script>
+</head><body>
+<h1>ASUS DUAL AMD Radeon RX 9060 XT 8GB/16GB GDDR6 Graphics Card | DUAL-RX9060XT-8G // DUAL-RX9060XT-16G</h1>
+<span class="price">RM1,329.00 – RM3,049.00</span>
+<table><tr><td>8GB</td><td>Out of stock</td></tr><tr><td>16GB</td><td>In stock</td></tr></table>
+</body></html>

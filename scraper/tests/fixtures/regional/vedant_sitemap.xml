@@ -1,0 +1,20 @@
+<!-- Synthetic fixture modeled on the OpenCart google_sitemap feed at
+     https://www.vedantcomputers.com/index.php?route=extension/feed/google_sitemap
+     (route from the 2026-11-19 probe; the live feed timed out once when fetched
+     2026-11-20, so its exact shape is re-verified by the dry-run, not this file).
+     Representative excerpt only: product URLs under category and root paths, the
+     same product URL twice, a bundle URL, a CPU-cooler URL and non-product URLs
+     that the part filter must drop. -->
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+ <url><loc>https://www.vedantcomputers.com/pc-components/gpu/asrock-radeon-rx-7600-challenger-8gb-rx7600-cl-8go</loc><lastmod>2026-11-19</lastmod></url>
+ <url><loc>https://www.vedantcomputers.com/pc-components/gpu/asrock-radeon-rx-7600-challenger-8gb-rx7600-cl-8go</loc><lastmod>2026-11-19</lastmod></url>
+ <url><loc>https://www.vedantcomputers.com/asrock-radeon-rx-7600-challenger-8gb-rx7600-cl-8go</loc><lastmod>2026-11-19</lastmod></url>
+ <url><loc>https://www.vedantcomputers.com/pc-components/gpu/asus-tuf-rtx5090-o32g-gaming</loc><lastmod>2026-11-19</lastmod></url>
+ <url><loc>https://www.vedantcomputers.com/pc-components/gpu/gigabyte-rtx-3050-gv-n3050wf2ocv2-6gd</loc><lastmod>2026-11-19</lastmod></url>
+ <url><loc>https://www.vedantcomputers.com/pc-components/gpu/gigabyte-rtx-3050-gv-n3050wf2ocv2-6gd-mrp-only</loc><lastmod>2026-11-19</lastmod></url>
+ <url><loc>https://www.vedantcomputers.com/amd-ryzen-5-5600x-processor-asus-prime-b450m-a-ii-motherboard-combo</loc><lastmod>2026-11-19</lastmod></url>
+ <url><loc>https://www.vedantcomputers.com/noctua-nh-p1-cpu-cooler</loc><lastmod>2026-11-19</lastmod></url>
+ <url><loc>https://www.vedantcomputers.com/pc-components/gpu</loc><lastmod>2026-11-19</lastmod></url>
+ <url><loc>https://www.vedantcomputers.com/about-us</loc><lastmod>2026-11-19</lastmod></url>
+</urlset>

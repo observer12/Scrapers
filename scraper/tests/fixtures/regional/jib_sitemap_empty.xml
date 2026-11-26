@@ -1,0 +1,8 @@
+<!-- Synthetic fixture modeled on https://www.jib.co.th/web/sitemap.xml
+     (probe 2026-11-19, re-verified live 2026-11-20: the text fetcher returned no readable
+     entries at all). What the probe could read of the sitemap: effectively nothing — no
+     <url> entries. Whether the repo's Fetcher + sitemap parser can read it is decided by
+     the dry-run, not by this fixture. -->
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+</urlset>

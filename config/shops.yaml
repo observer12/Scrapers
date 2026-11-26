@@ -1,0 +1,603 @@
+# Where prices come from.
+#
+# The scraper reads EVERY graphics card, processor, RAM, SSD, motherboard (mb), power supply (psu) and Mac these shops sell and works
+# out the model of each one by itself (scraper/pcgraph/models.py). There is no product list.
+#
+# Every shop uses one of these methods, chosen to respect each site's robots.txt:
+#   listing  - read the shop's category pages (GPU, CPU, RAM, SSD, motherboard, PSU) page by page
+#   sitemap  - find part pages in the shop's sitemap, then read them. In-stock parts are
+#              re-checked daily, the rest in rotation (pages_per_day sets the daily limit)
+#   search   - search the shop for each model sold in Bangladesh (searches_per_day sets the limit)
+#   woocommerce / saleecom - read the shop's public product feed (every product at once)
+#   shared   - the second-hand half of another entry's feed (feed_of)
+#   archive  - not read any more; only its old prices (Feb-Jul 2026, from the first PC Graph) are shown
+#   products - read a fixed list of product URLs (config: product_urls)
+#   pricelist - track a dated merchant price list (image/PDF) by edition hash; no prices are parsed
+#   shopify  - read a Shopify shop's public products.json feed, one collection per category (Vii PC, Arab Gamers)
+#
+# Optional per shop:  engine: browser  -> connect the way Chrome does (free curl_cffi
+# library). Use it for shops that answer "403 Forbidden" to the normal engine.
+#
+# Set additional_source_urls per shop for any other trusted HTTP(S) source host it uses.
+# You rarely need to edit this file. If a shop changes its website and stops
+# working, the "status" box on the site will show it, and you can fix the URLs here.
+
+user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36 pc-graph-tracker/1.0"
+delay_seconds: 1.5        # pause between two requests to the same shop
+timeout_seconds: 30
+
+shops:
+  startech:
+    name: Star Tech
+    region: bd
+    currency: BDT
+    home: https://www.startech.com.bd
+    method: listing
+    page_param: page
+    extra_params: {limit: 90}
+    max_pages: 12
+    categories:
+      gpu: https://www.startech.com.bd/component/graphics-card
+      cpu: https://www.startech.com.bd/component/processor
+      ram: https://www.startech.com.bd/component/ram
+      ssd: https://www.startech.com.bd/ssd
+      mb: https://www.startech.com.bd/component/motherboard
+      psu: https://www.startech.com.bd/component/power-supply
+      mac:
+        - https://www.startech.com.bd/apple-macbook
+        - https://www.startech.com.bd/apple-mac-mini
+        - https://www.startech.com.bd/apple-imac
+        - https://www.startech.com.bd/apple-mac-studio
+    detail_categories: [mac]   # Mac listings don't name RAM/storage: read each product page
+
+  ryans:
+    name: Ryans
+    region: bd
+    currency: BDT
+    home: https://www.ryans.com
+    # Category pages list 100 products a page; osp=1 leaves out what is out of stock. (Reading every
+    # product page from the sitemap took ~1,000 requests a day; this takes about 25.)
+    method: listing
+    page_param: page
+    extra_params: {limit: 100, osp: 1}
+    max_pages: 15
+    categories:
+      gpu: https://www.ryans.com/category/desktop-component-graphics-card
+      cpu: https://www.ryans.com/category/desktop-component-processor
+      ram: https://www.ryans.com/category/desktop-component-desktop-ram
+      ssd: https://www.ryans.com/category/internal-ssd
+      mb: https://www.ryans.com/category/desktop-component-motherboard
+      psu: https://www.ryans.com/category/desktop-component-power-supply
+      mac:
+        - https://www.ryans.com/category/all-laptop-apple
+        - https://www.ryans.com/category/mini-pc-apple
+    detail_categories: [mac]   # Mac names are shortened in the list: read each Mac's page
+
+  techland:
+    name: TechLand BD
+    region: bd
+    currency: BDT
+    home: https://www.techlandbd.com
+    method: sitemap        # robots.txt forbids page 2+ of category pages
+    sitemap: https://www.techlandbd.com/sitemap.xml
+    pages_per_day: 1200
+
+  skyland:
+    name: Skyland
+    region: bd
+    currency: BDT
+    home: https://www.skyland.com.bd
+    method: listing
+    page_param: page
+    max_pages: 25
+    categories:
+      gpu: https://www.skyland.com.bd/component/graphics-card
+      cpu: https://www.skyland.com.bd/component/processor
+      ram: https://www.skyland.com.bd/component/desktop-ram
+      ssd: https://www.skyland.com.bd/component/ssd
+      mb: https://www.skyland.com.bd/component/motherboard
+      psu: https://www.skyland.com.bd/component/power-supply
+
+  pchouse:
+    name: PC House
+    region: bd
+    currency: BDT
+    home: https://www.pchouse.com.bd
+    method: listing
+    engine: browser          # refuses plain requests (403)
+    page_param: page
+    max_pages: 20
+    categories:
+      gpu: https://www.pchouse.com.bd/graphics-card
+      cpu: https://www.pchouse.com.bd/processor
+      ram: https://www.pchouse.com.bd/desktop-ram
+      ssd: https://www.pchouse.com.bd/internal-ssd
+      mb: https://www.pchouse.com.bd/motherboard
+      psu: https://www.pchouse.com.bd/power-supply
+
+  pcbstore:
+    name: PCB Store
+    region: bd
+    currency: BDT
+    home: https://www.pcbstore.com.bd
+    method: listing
+    engine: browser
+    page_param: page
+    max_pages: 30            # 12 products per page
+    categories:
+      gpu: https://www.pcbstore.com.bd/pc-components/graphics-card
+      cpu: https://www.pcbstore.com.bd/pc-components/processor
+      ram: https://www.pcbstore.com.bd/pc-components/desktop-ram
+      ssd: https://www.pcbstore.com.bd/pc-components/ssd
+      mb: https://www.pcbstore.com.bd/pc-components/motherboard
+      psu: https://www.pcbstore.com.bd/pc-components/power-supply
+
+  binarylogic:
+    name: Binary Logic
+    region: bd
+    currency: BDT
+    home: https://www.binarylogic.com.bd
+    method: listing
+    engine: browser
+    page_param: page
+    max_pages: 20
+    categories:
+      gpu: https://www.binarylogic.com.bd/graphics-card
+      cpu: https://www.binarylogic.com.bd/processor
+      ram: https://www.binarylogic.com.bd/desktop-ram
+      ssd: https://www.binarylogic.com.bd/solid-state-drive
+      mb: https://www.binarylogic.com.bd/motherboard
+      psu: https://www.binarylogic.com.bd/power-supply
+
+  globalbrand:
+    name: Global Brand
+    region: bd
+    currency: BDT
+    home: https://www.globalbrand.com.bd
+    method: listing
+    page_param: page         # robots.txt allows only the first page of each category
+    max_pages: 5
+    categories:
+      gpu: https://www.globalbrand.com.bd/components/graphics-card
+      cpu: https://www.globalbrand.com.bd/components/processor
+      ram: https://www.globalbrand.com.bd/components/ram
+      ssd: https://www.globalbrand.com.bd/components/ssd
+      mb: https://www.globalbrand.com.bd/components/motherboard
+      psu: https://www.globalbrand.com.bd/components/power-supply
+
+  mdcomputers:
+    name: MDComputers
+    region: in
+    currency: INR
+    home: https://mdcomputers.in
+    method: listing
+    page_param: page
+    max_pages: 20
+    categories:
+      gpu: https://mdcomputers.in/catalog/graphics-card
+      cpu: https://mdcomputers.in/catalog/processor
+      ram: https://mdcomputers.in/catalog/ram
+      ssd: https://mdcomputers.in/catalog/storage/ssd-drive
+      mb: https://mdcomputers.in/catalog/motherboard
+      psu: https://mdcomputers.in/catalog/power-supply
+
+  # ---- Apple shops (Macs only)
+  applegadgets:
+    name: Apple Gadgets
+    region: bd
+    currency: BDT
+    home: https://www.applegadgetsbd.com
+    method: listing
+    page_param: page
+    max_pages: 3
+    categories:
+      mac:
+        - https://www.applegadgetsbd.com/category/macbook
+        - https://www.applegadgetsbd.com/category/mac-mini
+        - https://www.applegadgetsbd.com/category/imac
+        - https://www.applegadgetsbd.com/category/mac-studio
+    detail_categories: [mac]   # each product page lists its configurations with their own prices
+
+  gadgetandgear:
+    name: Gadget & Gear
+    region: bd
+    currency: BDT
+    home: https://gadgetandgear.com
+    method: listing
+    engine: browser            # refuses plain requests (403)
+    page_param: page
+    max_pages: 3
+    warranty: official         # Apple Authorized Reseller in Bangladesh
+    categories:
+      mac:
+        - https://gadgetandgear.com/category/macbook
+        - https://gadgetandgear.com/category/mac-mini
+        - https://gadgetandgear.com/category/imac
+        - https://gadgetandgear.com/category/mac-studio
+
+  # ---- Shops that sell new and second-hand parts. Their product feed is read once. A listing counts
+  # as new only if nothing suggests an owner: not the title ("[pre owned]"), category, tags, description
+  # ("Condition: pre owned", "health report", "warranty remaining") or a shop warranty of 6 months or
+  # less. New stock counts as a Bangladeshi price; used stock goes to the "_used" entry (Used (BD) market).
+  pcpalace:
+    name: PC Palace
+    region: bd
+    currency: BDT
+    home: https://pcpalacebd.com
+    method: woocommerce                 # WooCommerce Store API
+    skip_categories: [pre order]        # pre-order prices are not stock
+
+  pcpalace_used:
+    name: PC Palace (used)
+    region: used
+    currency: BDT
+    home: https://pcpalacebd.com
+    method: shared
+    feed_of: pcpalace
+
+  techmonster:
+    name: Tech Monster
+    region: bd
+    currency: BDT
+    home: https://techmonsterbd.com
+    method: saleecom                    # Saleecom shop platform, public product API
+    saleecom_shop: 68e9524aeea7e36ac90d3a85      # from https://techmonsterbd.com/shop-settings.json
+    product_url: "https://techmonsterbd.com/products/{slug}"
+
+  techmonster_used:
+    name: Tech Monster (used)
+    region: used
+    currency: BDT
+    home: https://techmonsterbd.com
+    method: shared
+    feed_of: techmonster
+
+  # ---- US prices. Newegg and Amazon turn away GitHub's servers, so they are read once a day
+  # from our own hosting by a cron job ("runner: home", scripts/run_home.sh). GitHub skips them.
+  newegg:
+    name: Newegg
+    region: intl
+    currency: USD
+    home: https://www.newegg.com
+    runner: home
+    engine: browser          # Newegg turns away plain requests (403)
+    method: search
+    search_url: "https://www.newegg.com/p/pl?d={query}"
+    every_day: [gpu, cpu, mac]   # every one of these, every day
+    others_every: 7          # every other part at least once a week
+    searches_per_day: 450    # upper limit (today about 420 searches, half an hour)
+    delay_seconds: 4
+
+  amazon:
+    name: Amazon
+    region: intl
+    currency: USD
+    home: https://www.amazon.com
+    runner: home             # GitHub's servers get a bot check; our hosting gets real results
+    method: search           # plain requests work from our hosting (the browser engine got a short page)
+    parser: amazon
+    search_url: "https://www.amazon.com/s?k={query}"
+    every_day: [gpu, cpu, mac]
+    others_every: 7
+    searches_per_day: 450
+    delay_seconds: 4
+
+  # ---- Regional shops (issue #21). All run on the home runner only
+  # (runner: home, scripts/run_home.sh); GitHub skips them. Prices are
+  # recorded in native currency; dated conversion to BDT uses data/fx.json
+  # (AED/SGD/MYR/THB quotes land once the FX job runs with the new code).
+  # RUNNER HISTORY: Vedant, Microless and ALL IT were briefly on GitHub
+  # Actions (commit 9842c38d, 27 Nov 2026) so the Actions runner could
+  # collect regional data; Jolly moved them back to home the same day —
+  # the Actions free allowance was exhausted (2,060/2,000 min in Nov 2026)
+  # and he will not pay, so NO regional shop uses Actions minutes.
+  vedant:
+    require_stock: true
+    name: Vedant Computers
+    region: in
+    currency: INR
+    home: https://www.vedantcomputers.com
+    runner: home
+    method: sitemap
+    sitemap: https://www.vedantcomputers.com/index.php?route=extension/feed/google_sitemap
+    pages_per_day: 200
+    max_minutes: 30
+    # robots.txt disallows ?page=/?sort=/?limit=, so discovery goes through
+    # the OpenCart google_sitemap feed (5,377 URLs, 2,422 part-looking).
+    # Pilot budget: 200 part pages/day (~5 min); raise after the pilot.
+    # Verified 2026-11-20: 20 listings, 20 recognised, 0 problems in the
+    # dry-run; 19 of the first 20 were out of stock (genuine, spot-checked).
+
+  microless:
+    require_stock: true
+    name: Microless UAE
+    region: ae
+    currency: AED
+    home: https://uae.microless.com/
+    runner: home
+    method: listing
+    page_param: page
+    max_pages: 9   # the site refuses page 10 and deeper with 403 (verified 2026-11-21:
+                   # page 9 is 200, pages 10/11 are 403), so 9 is the most it serves;
+                   # mb/psu therefore cover ~216 of ~370 listings each
+    categories:
+      gpu: https://uae.microless.com/graphic_cards/
+      cpu: https://uae.microless.com/cpus/
+      ram: https://uae.microless.com/memory/
+      ssd: https://uae.microless.com/ssd/
+      mb: https://uae.microless.com/motherboards/
+      psu: https://uae.microless.com/power_supplies/
+    # Verified 2026-11-20: all six category URLs load; dry-run 329 listings,
+    # 282 recognised, 0 problems. Category totals: gpu 200, cpu 135, ram 203,
+    # ssd 159, mb 371, psu 366 at 24/page. Re-verified 2026-11-21: 1,059
+    # listings, 806 recognised, 0 problems at max_pages 9 — the site refuses
+    # page 10+ with 403, so mb/psu cover ~216 of ~370 each (16 pages would
+    # be needed for full coverage, but the site will not serve them). NOTE:
+    # the parser records no seller — every card seen live said "Fulfilled by
+    # Microless", but a third-party marketplace card would be recorded as an
+    # ordinary listing.
+
+  arabgamers:
+    require_stock: true
+    name: Arab Gamers
+    region: ae
+    currency: AED
+    home: https://arabgamers.ae/
+    runner: home
+    method: shopify
+    max_pages: 2   # 250 products per feed page; collections are small (verified
+                   # 2026-11-27: gpu 55, cpu 51, mb 31, ram 26, ssd 13, psu 13 = 189)
+    categories:
+      gpu: graphics-cards
+      cpu: processor-cpu
+      ram: ram-random-access-memory
+      ssd: ssd-solid-state-drive
+      mb: motherboard
+      psu: psu-power-supply
+    # Added 2026-11-27, REPLACING Gear-up (gear-up.me): Gear-up was never
+    # validated live — from the validation VM both Fetcher engines are
+    # refused at connection level, and its 8 seed URLs were GPU-only.
+    # Arab Gamers is a Dubai Shopify shop; verified live 2026-11-27 from
+    # this VM: /collections.json lists all 6 handles, and each feed returns
+    # real AED variant prices + availability (gpu 55 products / 18 in
+    # stock, cpu 51/20, mb 31/27, ram 26/15, ssd 13/6, psu 13/13; e.g.
+    # ZOTAC RTX 5080 SOLID OC 8,399.00 available). Reuses run_shopify
+    # (Vii PC). robots.txt is the standard Shopify template; collections
+    # are allowed. Runner is home by Jolly's no-spend decision (Actions
+    # minutes exhausted, Nov 2026), even though the shop answers this VM.
+
+  viipc:
+    require_stock: true
+    name: Vii PC
+    region: sg
+    currency: SGD
+    home: https://www.viipc.sg
+    runner: home
+    method: shopify
+    max_pages: 2   # 250 products per feed page; collections are small (verified
+                   # 2026-11-27: gpu 36, cpu 26, ram 55, ssd 25, mb 37, psu 19 = 198)
+    categories:
+      gpu: graphics-cards
+      cpu: processors
+      ram: ram-memory
+      ssd: ssd-storage
+      mb: motherboards
+      psu: power-supplies
+    # Switched 2026-11-27 from pricelist edition tracking to real prices:
+    # Vii PC is a Shopify shop and its public products.json feed returns
+    # every product with variant prices and stock (verified live 2026-11-27:
+    # graphics-cards/products.json?limit=5 returned 5 products, e.g. ASUS
+    # PRIME RTX 5070 Ti $2,199 available=false; all six collections
+    # verified the same day). The PDF price list is retired. robots.txt
+    # allows /collections/ and /products/ (Allow: /); the feed URL uses
+    # only limit/page parameters, none of the disallowed sort/filter ones.
+    # Dynacore is deliberately NOT configured: its list is a Google Drive
+    # PDF whose /view URL serves viewer HTML (unstable hash, spurious
+    # "changed" editions) while the direct-download URL is robots-
+    # disallowed. Revisit when it hosts the list on its own site.
+
+  pcthemes:
+    require_stock: true
+    name: PC Themes
+    region: sg
+    currency: SGD
+    home: https://www.pcthemes.com.sg
+    runner: home
+    engine: browser   # plain requests from this VM get a JS bot-verification
+                      # page (HTTP 200, "One moment, please...") instead of
+                      # the shop; the browser engine mimics Chrome. Whether
+                      # it passes is UNVERIFIED — the home runner settles it.
+    method: listing
+    page_param: page
+    max_pages: 8   # 42 products per page; the biggest category (graphics
+                   # cards) is ~150 products
+    categories:
+      gpu: https://www.pcthemes.com.sg/video-card-graphics-card
+      cpu: https://www.pcthemes.com.sg/Processor
+      ram: https://www.pcthemes.com.sg/memory-ram
+      ssd: https://www.pcthemes.com.sg/M2-Solid-State-Drives-SSD
+      mb: https://www.pcthemes.com.sg/motherboard
+      psu: https://www.pcthemes.com.sg/power-supply
+    # Added 2026-11-27 as the second Singapore shop (Sim Lim Square,
+    # 1 Rochor Canal Road #04-15). OpenCart shop: category pages list the
+    # title, an SGD price (sale pair = new + old) and "Sold Out" /
+    # "Pre-Order" markers, all of which the generic listing reader
+    # handles; all six category URLs verified live 2026-11-27. SSD covers
+    # M.2 NVMe only — the shop has a separate 2.5" SSD category (legacy
+    # SATA) that is not tracked. robots.txt could NOT be read from this VM
+    # (same bot-verification page as the category pages); verify it on the
+    # home runner before the first live run.
+
+  allit:
+    product_parser: allit
+    name: ALL IT Hypermarket
+    region: my
+    currency: MYR
+    home: https://www.allithypermarket.com.my/
+    runner: home
+    method: listing
+    page_param: page
+    max_pages: 5
+    categories:
+      gpu: https://www.allithypermarket.com.my/collections/graphic-cards
+      cpu: https://www.allithypermarket.com.my/collections/processor
+      ram: https://www.allithypermarket.com.my/collections/ram
+      ssd: https://www.allithypermarket.com.my/collections/internal-ssd
+      mb: https://www.allithypermarket.com.my/collections/motherboard
+      psu: https://www.allithypermarket.com.my/collections/power-supply
+    detail_categories: [gpu, cpu, ram, ssd, mb, psu]
+    max_detail_pages: 60
+    # Detail offers must identify their own variant, MYR price and stock.
+
+  idealtech:
+    require_stock: true
+    name: Ideal Tech
+    region: my
+    currency: MYR
+    home: https://idealtech.com.my/
+    runner: home
+    method: sitemap
+    sitemap: https://idealtech.com.my/product-sitemap.xml
+    pages_per_day: 150
+    # Only 3 standalone GPUs, all sold out as of 2026-11-19/20; category
+    # pagination is broken (page 2 returns page 1), so enumeration comes
+    # from product-sitemap.xml. LIVE BLOCKER: the runner gets HTTP 403 for
+    # every Ideal Tech page from both engines (robots.txt is 200), like
+    # Ryans — keep the config, it starts working if the block lifts.
+    # Even if reachable, two generic gaps cap the yield at 0 recognised
+    # GPUs until fixed: slug_might_be_part() rejects 'gv-r9070gaming-oc-
+    # 16gd' (no 'rx'/'radeon'), and bare MSI titles fail the gpu() hint
+    # gate without a category hint. See test_regional_malaysia.py xfails.
+
+  jib:
+    require_stock: true
+    name: JIB
+    region: th
+    currency: THB
+    home: https://www.jib.co.th/
+    runner: home
+    method: products
+    product_parser: jib
+    product_urls:
+      - https://www.jib.co.th/web/product/readProduct/74866/2988/VGA--%E0%B8%81%E0%B8%B2%E0%B8%A3%E0%B9%8C%E0%B8%94%E0%B8%AA%E0%B8%94%E0%B8%87%E0%B8%9C%E0%B8%A5--GALAX-GEFORCE-RTX-5070-1-CLICK-OC---12GB-GDDR7
+      - https://www.jib.co.th/web/product/readProduct/74873/VGA--%E0%B8%81%E0%B8%B2%E0%B8%A3%E0%B9%8C%E0%B8%94%E0%B8%AA%E0%B8%94%E0%B8%87%E0%B8%9C%E0%B8%A5--GIGABYTE-GEFORCE-RTX-5070-EAGLE-OC-ICE-SFF-12G---12GB-GDDR7
+      - https://www.jib.co.th/web/product/readProduct/75618/VGA--%E0%B8%81%E0%B8%B2%E0%B8%A3%E0%B9%8C%E0%B8%94%E0%B8%AA%E0%B8%94%E0%B8%87%E0%B8%9C%E0%B8%A5--INNO3D-GEFORCE-RTX-5070-TWIN-X2---12GB-GDDR7--N50702-12D7-195064N-
+      - https://www.jib.co.th/web/product/readProduct/75999/42/VGA--%E0%B8%81%E0%B8%B2%E0%B8%A3%E0%B9%8C%E0%B8%94%E0%B8%AA%E0%B8%94%E0%B8%87%E0%B8%9C%E0%B8%A5--ASUS-DUAL-GEFORCE-RTX-5060-TI-16GB-GDDR7-OC-EDITION--DUAL-RTX5060TI-O16G-
+    # Seeds refreshed 2026-11-21 (verified live, all in stock with visible
+    # prices: GALAX RTX 5070 31,900 / Gigabyte RTX 5070 Eagle 32,600 /
+    # Inno3D RTX 5070 Twin X2 31,400 / ASUS RTX 5060 Ti 16GB 31,500 THB).
+    # The Nov 2026 seeds (Leadtek T1000, Quadro A4000/RTX 6000, RTX 5050)
+    # all went N/A / OutOfStock, so JIB yielded 0 items until this refresh.
+    # Sitemap is a self-referential stub (web/sitemap.xml points to itself,
+    # 1 URL, 0 part pages); the GPU category page
+    # (web/product/product_list/3/1786) is JS-rendered via AJAX, so the
+    # generic listing reader finds nothing there. JIB stays seed-limited
+    # (4 URLs, 2 catalogue models) until a working discovery source is
+    # found. A visible price of N/A yields NO item (product_parser: jib).
+    # robots.txt does not disallow readProduct.
+
+  advice:
+    name: Advice
+    region: th
+    currency: THB
+    home: https://www.advice.co.th/
+    runner: home
+    method: sitemap
+    sitemap: https://www.advice.co.th/sitemap.xml
+    pages_per_day: 200
+    engine: browser
+    product_parser: advice
+    # DRY-RUN PROBLEM (2026-11-20): the repo Fetcher gets HTTP 403 on the
+    # sitemap from this VM in BOTH engines (homepage itself 403s too;
+    # warm-up does not help). The URL is proven good by text fetch, and
+    # the home runner is a residential IP, so it may succeed there — the
+    # first home-runner run settles it. Fallback if it still 403s: switch
+    # to method: products with the two verified seed URLs (Palit RTX 5060
+    # Ti + PowerColor RX 6500 XT, in the PR notes).
+    # ONLINE-ONLY PRICING: the Open Graph price IS the online-only price;
+    # items are tagged note="online-only". BRANCH OFFERS EXCLUDED:
+    # robots.txt disallows /branch-a999 and /branch-u999 — never configure
+    # branch URLs.
+
+  banana:
+    require_stock: true
+    name: Banana IT
+    region: th
+    currency: THB
+    home: https://www.bnn.in.th/
+    runner: home
+    method: listing
+    page_param: page
+    max_pages: 8
+    categories:
+      gpu: https://www.bnn.in.th/en/p/computer-hardware-diy/computer-hardware-diy-0/graphic-card-0
+      cpu: https://www.bnn.in.th/en/p/computer-hardware-diy/cpu-computer-hardware-diy
+      ram: https://www.bnn.in.th/en/p/computer-hardware-diy/ram-computer-hardware-diy
+      ssd: https://www.bnn.in.th/en/p/computer-hardware-diy/harddisk-and-solid-state-drive-0
+      mb: https://www.bnn.in.th/en/p/computer-hardware-diy/mainboard-computer-hardware-diy
+      psu: https://www.bnn.in.th/en/p/computer-hardware-diy/case-and-power-supply-0
+    # Added 2026-11-27. Thailand's biggest IT chain; all 6 category URLs
+    # verified live 2026-11-27 from this VM (24 products/page, ฿ prices,
+    # English "Out of stock" markers; GPU page 1: 24 products, 18 in stock
+    # after the reader fix). GPU pagination verified to page 8 (page 8
+    # empty; ~96 GPU products). The generic listing reader was fixed for
+    # these pages: the product link wraps the whole card, so the reader now
+    # checks the link itself before climbing (see parse.py). PSU category
+    # mixes cases + PSUs (PSUs appear pages 2-5); case cards yield no
+    # model, like Microless whole-PC bundles. RAM page mixes laptop RAM.
+    # robots.txt is fully open. Sitemap is a stub, so listing pages are
+    # the only discovery source. Runner is home by Jolly's no-spend
+    # decision (Actions minutes exhausted, Nov 2026).
+
+  gist:
+    require_stock: true
+    name: GIST Store
+    region: th
+    currency: THB
+    home: https://store.gist.co.th/
+    runner: home
+    method: listing
+    page_param: page
+    max_pages: 2
+    categories:
+      gpu: https://store.gist.co.th/category/pc-gpu
+      cpu: https://store.gist.co.th/category/pc-cpu
+      ram: https://store.gist.co.th/category/pc-dram
+      ssd: https://store.gist.co.th/category/pc-ssd
+      mb: https://store.gist.co.th/category/pc-mainboard
+      psu: https://store.gist.co.th/category/pc-psu
+    # Added 2026-11-27. All 6 category URLs verified live 2026-11-27 from
+    # this VM (40-48 products/page, ฿ prices; in-stock after the reader
+    # fix: gpu 7/11, cpu 18/29, ram 23/36, mb 11/26, psu 15/28, ssd 12/18).
+    # Single page per category (no pagination links); robots.txt disallows
+    # /*?*page=, so page 2 is robots-blocked and a category is never
+    # marked "complete" — expected, not an error. "Price on request"
+    # products (Thai สอบถามราคา) have no price and yield no item.
+    # Out-of-stock cards carry a Thai สินค้าหมด pill; that phrase was added
+    # to the shared UNAVAILABLE list (parse.py). GIST titles are short
+    # (e.g. "CX650 Gold") and some fall below the reader's 15-char name
+    # gate, so a few priced cards are missed. Runner is home by Jolly's
+    # no-spend decision (Actions minutes exhausted, Nov 2026).
+
+  # ---- shops from the first PC Graph (Feb - Jul 2026). Their old prices stay on the charts.
+  potakait:
+    name: PotakaIT
+    region: bd
+    currency: BDT
+    home: https://www.potakait.com
+    method: archive
+
+  primeabgb:
+    name: PrimeABGB
+    region: in
+    currency: INR
+    home: https://www.primeabgb.com
+    method: archive
+
+  onlyssd:
+    name: OnlySSD
+    region: in
+    currency: INR
+    home: https://onlyssd.com
+    method: archive
+

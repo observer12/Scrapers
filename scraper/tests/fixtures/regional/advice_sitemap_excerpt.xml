@@ -1,0 +1,13 @@
+<!-- Synthetic sitemap excerpt modeled on https://www.advice.co.th/sitemap.xml
+     (probe 2026-11-19, re-verified live 2026-11-20). Small representative excerpt, NOT the real file:
+     the real sitemap is one flat list of category + product URLs (the GPU category prefix is
+     mis-nested — unrelated sub-categories sit under graphic-card-vga-/ — so discovery must
+     filter by product slug, not by category prefix). -->
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://www.advice.co.th/product/graphic-card-vga-/nvidia-5000-series/vga-palit-geforce-rtx-5060-ti-dual-8gb-gddr7</loc><changefreq>daily</changefreq><priority>0.75</priority></url>
+  <url><loc>https://www.advice.co.th/product/graphic-card-vga-/amd-radeon-rx-6000-series/vga-power-color-radeon-rx-6500xt-fighter-v3-4gb-gddr6</loc><changefreq>daily</changefreq><priority>0.75</priority></url>
+  <url><loc>https://www.advice.co.th/product/cpu/intel-1700/cpu-intel-core-i5-12400f-lga-1700</loc><changefreq>daily</changefreq><priority>0.75</priority></url>
+  <url><loc>https://www.advice.co.th/product/graphic-card-vga-</loc><changefreq>daily</changefreq><priority>0.75</priority></url>
+  <url><loc>https://www.advice.co.th/product/imac/imac/apple-imac-24-m1-256-mgpc3th-a-silver</loc><changefreq>daily</changefreq><priority>0.75</priority></url>
+</urlset>

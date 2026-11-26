@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic fixture modeled on https://idealtech.com.my/product-sitemap.xml
+     (observed 2026-11-19 probe, re-verified 2026-11-20). Small representative excerpt, NOT the full real sitemap.
+     Covers: the 3 standalone GPUs among gaming-PC entries, which the sitemap run must
+     read but reject as full builds. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://idealtech.com.my/product/msi-rtx5090-vanguard-soc-32g/</loc><lastmod>2025-05-31T08:12:38+00:00</lastmod></url>
+  <url><loc>https://idealtech.com.my/product/msi-rtx5070-gaming-trio-oc-12g/</loc><lastmod>2025-05-31T08:15:42+00:00</lastmod></url>
+  <url><loc>https://idealtech.com.my/product/gv-r9070gaming-oc-16gd/</loc><lastmod>2025-04-12T03:37:07+00:00</lastmod></url>
+  <url><loc>https://idealtech.com.my/product/amd-rtx5060-gamingpc/</loc><lastmod>2026-10-31T16:11:06+00:00</lastmod></url>
+  <url><loc>https://idealtech.com.my/product/rtx5070-gamingpc/</loc><lastmod>2026-11-06T01:18:10+00:00</lastmod></url>
+</urlset>
