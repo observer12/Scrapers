@@ -1,0 +1,26 @@
+name: Scrape dry run
+
+on:
+  workflow_dispatch:
+    inputs:
+      shops:
+        description: "Only these shops (comma-separated ids, empty = all)"
+        required: false
+        default: ""
+
+jobs:
+  dry-run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r scraper/requirements.txt
+      - name: Dry run (prints results, saves nothing)
+        working-directory: scraper
+        run: |
+          args=()
+          if [[ -n "${{ inputs.shops }}" ]]; then args+=(--shops "${{ inputs.shops }}"); fi
+          python -m pcgraph.run --dry-run "${args[@]}"
