@@ -25,6 +25,6 @@ python -m pytest tests/ -q
 
 `config/shops.yaml` lists every shop: its region, currency, method (`sitemap`, `listing`, `products`, `shopify`, `pricelist`, `archive`) and runner. `scraper/pcgraph/` holds the readers; `scraper/tests/` holds the tests, with saved example pages under `tests/fixtures/`.
 
-## What is not here yet
+## Publishing
 
-The scheduled daily run that publishes fresh prices to the website is not wired up in this repo yet — it needs a token so this repo can push price files back to the private `pc-graph` repo. Until that is decided, the daily run still lives with `pc-graph`.
+Update prices is scheduled for 18:17 Bangladesh time. It starts with the current private price archive, collects into a working copy, then checks that earlier dates and retailer observations are preserved before pushing the result. If the private branch advances during collection, the push stops. Run again from the updated baseline.

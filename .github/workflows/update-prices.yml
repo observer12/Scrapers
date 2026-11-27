@@ -55,6 +55,13 @@ jobs:
           test -s pc-graph/data/psu_tierlist.json
           cp -a pc-graph/data data
 
+      - name: Update dated exchange rates
+        working-directory: scraper
+        run: |
+          if ! python -m pcgraph.fx; then
+            echo "::warning::Exchange-rate feed unavailable; using the last dated rates."
+          fi
+
       - name: Collect prices
         working-directory: scraper
         env:
