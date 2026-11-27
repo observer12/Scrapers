@@ -23,35 +23,17 @@ jobs:
       - uses: actions/checkout@v5
         with:
           repository: observer12/pc-graph
-          ref: b5d0ebde54db461757474334c15e91a1e4d0dcfb
+          ref: 8894ed04e2958814d9f86e0abcae20712ab2df5a
           token: ${{ secrets.PC_GRAPH_PUSH_TOKEN }}
           path: private-prices
           fetch-depth: 1
-      - name: Exercise the guarded publisher on the recovery candidate
+      - name: Check home-runner and private export changes
+        working-directory: private-prices
         run: |
           set -euo pipefail
-          cp -a private-prices/data data
-          (cd scraper && python -m pcgraph.run --shops binarylogic) > "$RUNNER_TEMP/collector.log" 2>&1
-          python scripts/verify_history.py private-prices/data data
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          shop = json.loads(Path("data/status.json").read_text())["shops"]["binarylogic"]
-          print("Binary Logic retest:", shop["priced"], "models,", shop["problem_count"], "category warnings")
-          PY
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Build restored production site
-        working-directory: private-prices/web
-        env:
-          NEXT_TELEMETRY_DISABLED: "1"
-        run: |
-          set -euo pipefail
-          npm ci --quiet > "$RUNNER_TEMP/dependencies.log" 2>&1
-          if ! npm run build > "$RUNNER_TEMP/web-build.log" 2>&1; then
-            grep -Ei 'error|killed|failed|error occurred' "$RUNNER_TEMP/web-build.log" | cut -c1-220 | tail -10
-            exit 1
-          fi
-          test -s out/p/rtx-3060-12gb/index.html
-          test -s out/p/ryzen-5-5600/index.html
+          pip install -q pytest
+          bash -n scripts/run_home.sh
+          python -m compileall -q scraper/pcgraph scripts/firestore_sync.py
+          (cd scraper && python -m pytest -q) > "$RUNNER_TEMP/pytest.log" || { tail -5 "$RUNNER_TEMP/pytest.log"; exit 1; }
+          python -m unittest discover -s scripts/tests -p test_firestore_scrape_coverage.py
+          python scripts/firestore_sync.py --dry-run
