@@ -1,19 +1,8 @@
-name: Update prices
-
+name: Publish PC Themes prices
 on:
-  schedule:
-    # once a day, 18:17 Bangladesh time (12:17 UTC)
-    - cron: "17 12 * * *"
-  workflow_dispatch:
-    inputs:
-      shops:
-        description: "Only these shops (comma-separated ids, empty = all)"
-        required: false
-        default: ""
-      refresh_sitemaps:
-        description: "Re-read shop sitemaps now (normally weekly)"
-        type: boolean
-        default: false
+  push:
+    branches: [run/pc-themes-first-publication]
+    paths: [.github/workflows/pc-themes-first-publication.yml]
 
 concurrency:
   group: update-prices
