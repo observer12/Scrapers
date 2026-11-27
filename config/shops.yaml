@@ -297,7 +297,7 @@ shops:
     region: in
     currency: INR
     home: https://www.vedantcomputers.com
-    runner: home
+    runner: github
     method: sitemap
     sitemap: https://www.vedantcomputers.com/index.php?route=extension/feed/google_sitemap
     pages_per_day: 200
@@ -343,7 +343,7 @@ shops:
     region: ae
     currency: AED
     home: https://arabgamers.ae/
-    runner: home
+    runner: github
     method: shopify
     max_pages: 2   # 250 products per feed page; collections are small (verified
                    # 2026-11-27: gpu 55, cpu 51, mb 31, ram 26, ssd 13, psu 13 = 189)
@@ -372,7 +372,7 @@ shops:
     region: sg
     currency: SGD
     home: https://www.viipc.sg
-    runner: home
+    runner: github
     method: shopify
     max_pages: 2   # 250 products per feed page; collections are small (verified
                    # 2026-11-27: gpu 36, cpu 26, ram 55, ssd 25, mb 37, psu 19 = 198)
@@ -402,7 +402,7 @@ shops:
     region: sg
     currency: SGD
     home: https://www.pcthemes.com.sg
-    runner: home
+    runner: github
     engine: browser   # plain requests from this VM get a JS bot-verification
                       # page (HTTP 200, "One moment, please...") instead of
                       # the shop; the browser engine mimics Chrome. Whether
@@ -475,7 +475,7 @@ shops:
     region: th
     currency: THB
     home: https://www.jib.co.th/
-    runner: home
+    runner: github
     method: products
     product_parser: jib
     product_urls:
@@ -555,7 +555,7 @@ shops:
     region: th
     currency: THB
     home: https://store.gist.co.th/
-    runner: home
+    runner: github
     method: listing
     page_param: page
     max_pages: 2

@@ -92,7 +92,8 @@ def test_thailand_snippet_loads_as_both_shop_configs(tmp_path):
     for shop_id in ("jib", "advice", "banana", "gist"):
         shop = shops[shop_id]
         assert shop["region"] == "th" and shop["currency"] == "THB"
-        assert shop["runner"] == "home"
+    assert shops["jib"]["runner"] == shops["gist"]["runner"] == "github"
+    assert shops["advice"]["runner"] == shops["banana"]["runner"] == "home"
     # JIB: the sitemap proved unreadable in the dry-run, so it is products
     # with the four verified seed URLs; Advice: sitemap discovery.
     assert shops["jib"]["method"] == "products"

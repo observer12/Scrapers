@@ -108,7 +108,7 @@ def test_singapore_configs_load(tmp_path):
     assert viipc["method"] == "shopify"
     assert viipc["region"] == "sg"
     assert viipc["currency"] == "SGD"
-    assert viipc["runner"] == "home"
+    assert viipc["runner"] == "github"
     assert viipc["home"] == VIIPC
     assert viipc["categories"] == VIIPC_CATEGORIES
     assert "pricelist_url" not in viipc and "pricelist_index" not in viipc  # PDF tracking retired
@@ -117,7 +117,7 @@ def test_singapore_configs_load(tmp_path):
     assert pct["method"] == "listing"
     assert pct["region"] == "sg"
     assert pct["currency"] == "SGD"
-    assert pct["runner"] == "home"
+    assert pct["runner"] == "github"
     assert pct["home"] == "https://www.pcthemes.com.sg"
     assert pct["categories"] == PCT_CATEGORIES
 

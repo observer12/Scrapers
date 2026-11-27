@@ -93,11 +93,7 @@ def _uae_shops() -> dict:
 
 
 def test_uae_snippet_loads_as_valid_shop_config():
-    """Both UAE shops, ae/AED, both on the home runner (2026-11-27: Jolly
-    moved Microless back to home — GitHub Actions free minutes exhausted
-    (2,060/2,000) and he will not pay — so no regional shop uses Actions
-    minutes), from the merge snippet while it exists, else from the merged
-    config/shops.yaml."""
+    """Verify UAE shop settings and each configured runner."""
     shops = _uae_shops()
     assert set(shops) == {"microless", "arabgamers"}
     assert set(shops["microless"]["categories"]) == {
@@ -129,7 +125,7 @@ def test_uae_snippet_passes_config_validation(tmp_path):
     assert (micro["method"], micro["region"], micro["currency"], micro["runner"]) == \
         ("listing", "ae", "AED", "home")
     assert (arab["method"], arab["region"], arab["currency"], arab["runner"]) == \
-        ("shopify", "ae", "AED", "home")
+        ("shopify", "ae", "AED", "github")
     assert micro["page_param"] == "page"  # live pages use ?page=2, ?page=3, ...
 
 
