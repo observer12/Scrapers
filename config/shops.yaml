@@ -434,7 +434,7 @@ shops:
     region: my
     currency: MYR
     home: https://www.allithypermarket.com.my/
-    runner: home
+    runner: github
     method: listing
     page_param: page
     max_pages: 5

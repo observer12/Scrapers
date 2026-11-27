@@ -113,7 +113,8 @@ def test_malaysia_shop_configs_load(tmp_path):
     allit, idealtech = shops["allit"], shops["idealtech"]
     assert (allit["method"], allit["region"], allit["currency"]) == ("listing", "my", "MYR")
     assert (idealtech["method"], idealtech["region"], idealtech["currency"]) == ("sitemap", "my", "MYR")
-    assert allit["runner"] == idealtech["runner"] == "home"
+    assert allit["runner"] == "github"
+    assert idealtech["runner"] == "home"
     assert set(allit["categories"]) == {"gpu", "cpu", "ram", "ssd", "mb", "psu"}
     assert set(allit["detail_categories"]) == {"gpu", "cpu", "ram", "ssd", "mb", "psu"}
     assert idealtech["sitemap"] == "https://idealtech.com.my/product-sitemap.xml"
