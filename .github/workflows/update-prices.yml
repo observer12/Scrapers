@@ -27,9 +27,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 170
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -52,7 +52,7 @@ jobs:
       # Prices live in pc-graph (private): the website reads them from there
       # and its daily run copies them to Firestore. This repo only collects.
       - name: Send new prices to pc-graph
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: observer12/pc-graph
           token: ${{ secrets.PC_GRAPH_PUSH_TOKEN }}
