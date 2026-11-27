@@ -1,0 +1,38 @@
+name: Verify price history recovery
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-recovery.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: verify-price-recovery
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install -q -r scraper/requirements.txt
+      - uses: actions/checkout@v5
+        with:
+          repository: observer12/pc-graph
+          ref: main
+          token: ${{ secrets.PC_GRAPH_PUSH_TOKEN }}
+          path: private-prices
+          fetch-depth: 1
+      - name: Verify and stage recovered data privately
+        working-directory: private-prices
+        run: |
+          set -euo pipefail
+          revision=df367fcf451f3090c467b449e11cefe059c75ea1
+          git fetch -q --depth=1 origin "$revision"
+          git show "$revision:scripts/reconcile_nov27.py" > "$RUNNER_TEMP/reconcile.py"
+          git show "$revision:scripts/stage_nov27_recovery.sh" > "$RUNNER_TEMP/stage-recovery.sh"
+          bash "$RUNNER_TEMP/stage-recovery.sh"
