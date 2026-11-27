@@ -38,6 +38,23 @@ jobs:
       - name: Install scraper
         run: pip install -r scraper/requirements.txt
 
+      - name: Load the current private price baseline
+        uses: actions/checkout@v5
+        with:
+          repository: observer12/pc-graph
+          ref: main
+          token: ${{ secrets.PC_GRAPH_PUSH_TOKEN }}
+          path: pc-graph
+          fetch-depth: 1
+          sparse-checkout: data
+
+      - name: Seed working data
+        run: |
+          test -s pc-graph/data/catalog.json
+          test -s pc-graph/data/meta.json
+          test -s pc-graph/data/psu_tierlist.json
+          cp -a pc-graph/data data
+
       - name: Collect prices
         working-directory: scraper
         env:
@@ -49,31 +66,14 @@ jobs:
           if [[ "$REFRESH_SITEMAPS" == "true" ]]; then args+=(--refresh-sitemaps); fi
           python -m pcgraph.run "${args[@]}"
 
-      # Prices live in pc-graph (private): the website reads them from there
-      # and its daily run copies them to Firestore. This repo only collects.
-      - name: Send new prices to pc-graph
-        uses: actions/checkout@v5
-        with:
-          repository: observer12/pc-graph
-          token: ${{ secrets.PC_GRAPH_PUSH_TOKEN }}
-          path: pc-graph
-          fetch-depth: 0
-
-      - name: Push prices into pc-graph
+      - name: Verify history and publish
         run: |
-          set -e
+          set -euo pipefail
+          python scripts/verify_history.py pc-graph/data data
           rsync -a --exclude='firestore_sync.json' --exclude='firestore_sync_error.txt' data/ pc-graph/data/
           cd pc-graph
-          git config user.name "price-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data
-          if git diff --cached --quiet; then
-            echo "No price changes."
-            exit 0
-          fi
-          git commit -m "Prices $(TZ=Asia/Dhaka date '+%Y-%m-%d %H:%M')"
-          for i in 1 2 3; do
-            git pull --rebase --quiet && git push --quiet && exit 0
-            sleep 5
-          done
-          exit 1
+          git add -- data
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name=price-bot -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "Prices $(TZ=Asia/Dhaka date '+%Y-%m-%d %H:%M')"
+          # A concurrent writer can advance main during collection. Never replay stale data over it.
+          git push --quiet origin HEAD:refs/heads/main

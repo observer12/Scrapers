@@ -1,0 +1,57 @@
+# Quality tiers for power supplies and motherboards, shown on the site as S / A / B / C / D.
+#
+#   S  top end        A  high quality      B  solid, the "safe" minimum
+#   C  budget / low-power builds only      D  avoid
+#
+# Power supplies come from the community PSU tier list at cultists.network (read once a month,
+# see README "Tiers"). Motherboards are estimated from the chipset and the board line, because
+# what limits a board is its power delivery (VRM), and that follows the line a board belongs to.
+#
+# Anything here wins over the automatic rating. To rate a model by hand, use its id (the last
+# part of its page address, e.g. /p/msi-mag-b850-tomahawk-wifi) and give a tier and a reason:
+#
+#   overrides:
+#     msi-mag-b850-tomahawk-wifi: {tier: A, reason: "14-phase 80 A VRM; runs a Ryzen 9 9950X at stock"}
+
+psu:
+  overrides: {}
+
+motherboard:
+  overrides: {}
+
+  # What a chipset is built for. The board line then sets the tier inside that range.
+  chipsets:
+    high: [x870e, x870, x670e, x670, x570, z890, z790, z690, z590, z490, x299, trx50, wrx90]
+    mid: [b850, b650e, b650, b550, b860, b760, b660, h770, h670, b560, b460, h570, x470]
+    entry: [a620, a520, a320, b840, b450, b350, x370, h610, h810, h510, h410, h470, h310, b365, b360, h370,
+            h110, b250, z390]
+    avoid: [h61, h81, b75, b85, h311]      # DDR3-era chipsets, and "H311", which Intel never made
+
+  # Board lines, checked in order; the first that matches the board's name is used.
+  # high / mid / entry = the tier on a chipset of that class.
+  lines:
+    - name: little-known brand
+      brands: [Arktek, Unika, Xenthra, Atlas]
+      high: C
+      mid: C
+      entry: C
+    - name: flagship
+      match: "maximus|crosshair|pro ws|sage|creator|godlike|\\bmeg\\b|xtreme|aorus master|taichi|\\bnova\\b|aqua|proart|dark hero|\\bapex\\b|extreme|\\bace\\b|carbon"
+      high: S
+      mid: A
+      entry: B
+    - name: upper
+      match: "rog strix|\\bmpg\\b|tomahawk|mortar|\\bedge\\b|aorus pro|aorus elite|steel legend|riptide|lightning|\\baero\\b|\\bn9\\b|\\bn7\\b|project zero|\\btuf\\b|\\bmag\\b|aorus"
+      high: A
+      mid: A
+      entry: B
+    - name: mainstream
+      match: "gaming plus|gaming x|\\beagle\\b|pro rs|phantom gaming|max gaming|\\bayw\\b|\\bforce\\b|-plus|pro-a|-a wifi|gaming wifi|\\bprime\\b.*-(?:a|p)\\b"
+      high: A
+      mid: B
+      entry: C
+    - name: basic
+      match: ".*"
+      high: B
+      mid: B
+      entry: C
