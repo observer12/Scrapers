@@ -1,0 +1,94 @@
+name: Collect six regional shops
+on:
+  push:
+    branches: [run/regional-publication-20261128]
+    paths: [.github/workflows/regional-publication-20261128.yml]
+
+concurrency:
+  group: update-prices
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scraper/requirements.txt
+
+      - name: Install scraper
+        run: pip install -r scraper/requirements.txt
+
+      - name: Load the current private price baseline
+        uses: actions/checkout@v5
+        with:
+          repository: observer12/pc-graph
+          ref: main
+          token: ${{ secrets.PC_GRAPH_PUSH_TOKEN }}
+          path: pc-graph
+          fetch-depth: 1
+          sparse-checkout: data
+
+      - name: Seed working data
+        run: |
+          test -s pc-graph/data/catalog.json
+          test -s pc-graph/data/meta.json
+          test -s pc-graph/data/psu_tierlist.json
+          cp -a pc-graph/data data
+
+      - name: Update dated exchange rates
+        working-directory: scraper
+        run: |
+          if ! python -m pcgraph.fx; then
+            echo "::warning::Exchange-rate feed unavailable; using the last dated rates."
+          fi
+
+      - name: Collect prices
+        working-directory: scraper
+        env:
+          SHOPS: "vedant,arabgamers,viipc,allit,jib,gist"
+          REFRESH_SITEMAPS: "false"
+        run: |
+          args=()
+          if [[ -n "$SHOPS" ]]; then args+=(--shops "$SHOPS"); fi
+          if [[ "$REFRESH_SITEMAPS" == "true" ]]; then args+=(--refresh-sitemaps); fi
+          if ! python -m pcgraph.run "${args[@]}" >"$RUNNER_TEMP/regional-collect.log" 2>&1; then
+            echo "::error::Regional collection failed. Review the collector on a protected runner."
+            exit 1
+          fi
+
+      - name: Verify fresh regional prices
+        run: |
+          python - <<'PY'
+          import json
+          status = json.load(open("data/status.json"))
+          accepted = 0
+          for shop in ("vedant", "arabgamers", "viipc", "allit", "jib", "gist"):
+              row = status.get("shops", {}).get(shop, {})
+              fresh = row.get("checked") == status["run_at"]
+              count = row.get("priced", 0) if fresh else 0
+              print(f"REGIONAL_PUBLICATION {shop} priced={count} problems={row.get('problem_count', 0) if fresh else 'unknown'}")
+              accepted += count
+          if not accepted:
+              raise SystemExit("No fresh regional quotes to publish")
+          PY
+
+      - name: Verify history and publish
+        run: |
+          set -euo pipefail
+          python scripts/verify_history.py pc-graph/data data
+          rsync -a --exclude='firestore_sync.json' --exclude='firestore_sync_error.txt' data/ pc-graph/data/
+          cd pc-graph
+          git add -- data
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name=price-bot -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "Prices $(TZ=Asia/Dhaka date '+%Y-%m-%d %H:%M')"
+          # A concurrent writer can advance main during collection. Never replay stale data over it.
+          git push --quiet origin HEAD:refs/heads/main
