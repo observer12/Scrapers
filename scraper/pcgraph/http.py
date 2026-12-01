@@ -9,14 +9,18 @@ Pick the engine per shop in config/shops.yaml with  engine: browser
 
 from __future__ import annotations
 
-import gzip
 import time
+import zlib
 from urllib.parse import urljoin, urlparse
 
 import requests
 
 from .remote import allowed_remote
 from .robots import Robots
+
+# The largest page or price list any shop legitimately serves (big sitemaps are the heaviest, a few tens of MB).
+# Anything past this is refused instead of parsed: a hostile or broken shop cannot make the runner run out of memory.
+MAX_BODY = 120 * 1024 * 1024
 
 RETRY_CODES = (429, 500, 502, 503, 504)
 REDIRECT_CODES = (301, 302, 303, 307, 308)
@@ -159,17 +163,33 @@ class Fetcher:
 
     def get(self, url: str, check_robots: bool = True) -> str:
         resp = self._get_response(url, check_robots)
+        _check_size(resp.content, url)
         return _decode(resp.content, resp.headers.get("content-type") or "", resp.encoding, url)
 
     def get_bytes(self, url: str, check_robots: bool = True) -> tuple[bytes, str | None]:
         """Return the original price-list bytes and the server's edition timestamp."""
         resp = self._get_response(url, check_robots)
+        _check_size(resp.content, url)
         return resp.content, resp.headers.get("Last-Modified")
+
+
+def _check_size(body: bytes, url: str) -> None:
+    if len(body) > MAX_BODY:
+        raise FetchError(f"response from {url} is larger than {MAX_BODY} bytes; refusing to parse it")
+
+
+def gunzip_capped(body: bytes, url: str = "") -> bytes:
+    """gzip.decompress with a ceiling: a few kilobytes of gzip can expand to gigabytes (a decompression bomb)."""
+    unpacker = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    out = unpacker.decompress(body, MAX_BODY + 1)
+    if len(out) > MAX_BODY or unpacker.unconsumed_tail:
+        raise FetchError(f"{url or 'gzip response'} expands past {MAX_BODY} bytes; refusing to parse it")
+    return out
 
 
 def _decode(body: bytes, content_type: str, encoding: str | None, url: str) -> str:
     if url.endswith(".gz") and body[:2] == b"\x1f\x8b":
-        body = gzip.decompress(body)
+        body = gunzip_capped(body, url)
     if "charset=" in content_type.lower() and encoding:
         return body.decode(encoding, errors="replace")
     return body.decode("utf-8", errors="replace")  # most shops are UTF-8 (needed for ৳ / ₹)

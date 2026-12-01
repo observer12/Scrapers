@@ -1,0 +1,5 @@
+# Who must review changes to what decides which code runs with which credential. Making the review a REQUIREMENT
+# needs branch protection on main ("Require review from Code Owners"): a repository setting, see README "Publishing".
+/.github/                  @observer12
+/scripts/make_bundle.py    @observer12
+/scraper/requirements*     @observer12

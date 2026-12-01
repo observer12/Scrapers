@@ -27,4 +27,18 @@ python -m pytest tests/ -q
 
 ## Publishing
 
-Update prices is scheduled for 18:17 Bangladesh time. It starts with the current private price archive, collects into a working copy, then checks that earlier dates and retailer observations are preserved before pushing the result. If the private branch advances during collection, the push stops. Run again from the updated baseline.
+Update prices is scheduled for 18:17 Bangladesh time. It starts with the current private price archive, collects into a working copy, then checks that earlier dates and retailer observations are preserved. It then hands the result to the private repository in one of two ways, chosen by the repository variable `PUBLISH_MODE`.
+
+**`bundle` (the design to run).** The scrape job has **no credential that can write anywhere**. It packages only the files that changed (`scripts/make_bundle.py`), a second job that runs no scraper code encrypts the bundle to the private repository's public key and signs an attestation of where it came from, and publishes it as a release. The private repository pulls it (`Ingest prices`), checks the attestation, decrypts it and merges it with its own validation (`scripts/ingest_prices.py` there). A compromised dependency, shop page or workflow here can no longer write into production, and the encrypted releases are useless to anyone without the private key.
+
+**legacy (default while `PUBLISH_MODE` is unset).** The scrape job pushes straight into the private repository with the secret `PC_GRAPH_PUSH_TOKEN`. The token is only handed to the push step, and is no longer left on disk while the scraper runs. This path exists only until the switch-over below is verified, then it is deleted.
+
+### Switch-over (owner steps, once)
+
+1. Make a key pair for the bundles: `age-keygen -o key.txt`. Keep `key.txt` off every repository.
+2. In **Scrapers** → Settings → Secrets and variables → Actions: add the *variable* `PC_GRAPH_AGE_RECIPIENT` = the public key (`age1...`, printed by `age-keygen`).
+3. In **pc-graph** → Settings → Secrets: add `PRICE_BUNDLE_AGE_KEY` = the full contents of `key.txt`.
+4. Make a read-only deploy key: `ssh-keygen -t ed25519 -f deploy -N ""`. In **pc-graph** → Settings → Deploy keys add `deploy.pub` with **write access left unticked**; in **Scrapers** add the secret `PC_GRAPH_READ_KEY` = the contents of `deploy`.
+5. In **Scrapers** set the variable `PUBLISH_MODE` = `bundle`, then run "Update prices" by hand and check that pc-graph's "Ingest prices" commits `Prices (ingested prices-…)`.
+6. After one good scheduled day, delete the secret `PC_GRAPH_PUSH_TOKEN` (and revoke that token), then delete the legacy steps from `update-prices.yml`.
+7. Protect `main` in Scrapers (Settings → Branches): require a pull request and Code Owner review, no force pushes. The attestation proves a bundle came from the workflow on `main`; this makes sure nobody can change that workflow unreviewed.
