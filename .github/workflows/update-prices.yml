@@ -1,8 +1,10 @@
 name: Update prices
 
 on:
+  # The daily run is started at a fixed time (18:17 Bangladesh time) by the owner's server cron through
+  # workflow_dispatch: GitHub's own schedule has started this run 8 to 14 hours late. The schedule below
+  # stays only as a backup, and the guard job skips it when a run already started in the last 20 hours.
   schedule:
-    # once a day, 18:17 Bangladesh time (12:17 UTC)
     - cron: "17 12 * * *"
   workflow_dispatch:
     inputs:
@@ -23,7 +25,39 @@ permissions:
   contents: read
 
 jobs:
+  # Lets a late scheduled (backup) run through only if no run started in the last 20 hours.
+  # Runs started by hand or by the server (workflow_dispatch) always go ahead.
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" != "schedule" ]]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          since="$(date -u -d '20 hours ago' +%Y-%m-%dT%H:%M:%SZ)"
+          url="repos/$REPO/actions/workflows/update-prices.yml/runs?created=%3E%3D$since&per_page=50"
+          filter="[.workflow_runs[] | select(.id != $RUN_ID) | select(.status != \"completed\" or .conclusion == \"success\")] | length"
+          recent="$(gh api "$url" --jq "$filter")"
+          if [[ "$recent" -gt 0 ]]; then
+            echo "::notice::Skipped: a price run already started in the last 20 hours."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
   scrape:
+    needs: guard
+    if: needs.guard.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 170
     steps:
