@@ -13,7 +13,7 @@ on:
   # workflow_dispatch: GitHub's own schedule has started this run 8 to 14 hours late. The schedules below
   # stay only as backups. 12:17 UTC is the first backup; 17:17 UTC (23:17 Dhaka, same date) is the
   # same-day retry if the 18:17 run failed. The guard job skips a backup when a full run for today's
-  # Dhaka date is already running or has published successfully.
+  # Dhaka date has published successfully. Workflow concurrency serializes runs.
   schedule:
     - cron: "17 12 * * *"
     - cron: "17 17 * * *"
@@ -37,7 +37,7 @@ permissions:
 
 jobs:
   # Lets a scheduled (backup) run through only when no full run for today's
-  # Dhaka date is already running or has published successfully. Runs started
+  # Dhaka date has published successfully. Runs started
   # by hand or by the server (workflow_dispatch) always go ahead. A targeted
   # shop run never counts as a full run (its shop list is in the run title);
   # a failed full run does not block the backup, so the later backup the same
