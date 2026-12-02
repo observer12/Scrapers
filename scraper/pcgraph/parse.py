@@ -570,7 +570,12 @@ def extract_embedded(html: str, page_url: str, *, require_stock: bool = False) -
             continue
         button = _find(p, ("buttonState",))
         availability = str(_find(p, ("availability",)) or "").lower()
-        if isinstance(button, str):
+        flat = availability.replace(" ", "").replace("-", "")
+        explicit_out = any(w in flat for w in ("outofstock", "soldout", "discontinued", "preorder"))
+        if require_stock and explicit_out:
+            # strict shops: an explicit out-of-stock availability beats a buy button
+            in_stock = False
+        elif isinstance(button, str):
             in_stock = button.upper() in _IN_STOCK_BUTTONS
         elif require_stock:
             in_stock = _explicit_stock(availability)

@@ -302,3 +302,34 @@ def test_real_product_pages_match_their_stock_under_strict_product_check(name, c
 
     html = (Path(__file__).parent / "fixtures" / "regional" / name).read_text(encoding="utf-8")
     assert extract_product_page(html, currency, require_stock=True).in_stock is in_stock
+
+
+def _embedded_product_page(availability: str | None, button: str) -> str:
+    import json as _json
+    product = {"@type": "Product", "name": "Test graphics card model 8GB", "url": "/product/gpu-1",
+               "price": 1500, "buttonState": button}
+    if availability is not None:
+        product["availability"] = availability
+    return ('<html><body><script type="application/json">'
+            + _json.dumps({"products": [product]}) + '</script></body></html>')
+
+
+def test_strict_embedded_out_of_stock_beats_a_buy_button():
+    from pcgraph.parse import extract_listings
+
+    url = "https://example.test/catalogue"
+    page = _embedded_product_page("https://schema.org/OutOfStock", "BUY_NOW")
+    strict = extract_listings(page, url, "THB", require_stock=True)
+    assert len(strict) == 1 and strict[0].in_stock is False
+    # Non-strict shops keep the button as the signal.
+    lenient = extract_listings(page, url, "THB", require_stock=False)
+    assert len(lenient) == 1 and lenient[0].in_stock is True
+
+
+def test_strict_embedded_explicit_in_stock_with_buy_button_is_in_stock():
+    from pcgraph.parse import extract_listings
+
+    url = "https://example.test/catalogue"
+    page = _embedded_product_page("https://schema.org/InStock", "BUY_NOW")
+    rows = extract_listings(page, url, "THB", require_stock=True)
+    assert len(rows) == 1 and rows[0].in_stock is True
