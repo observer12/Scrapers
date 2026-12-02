@@ -81,22 +81,9 @@ jobs:
                       or .display_title == "Update prices (all shops)")
              | {id, run_attempt, status, conclusion}]
           ')"
-          running="$(printf '%s' "$runs" | jq '[.[] | select(.status != "completed")] | length')"
+          # A skipped backup can finish green. Only a successful publish step counts.
           published=0
-          # A skipped backup can finish green. Look for the actual publish step in the
-          # last attempt so only a real publication suppresses the later backup.
-          while IFS=
-          if [[ "$running" -gt 0 ]]; then
-            echo "::notice::Skipped: a full price run for today is still in progress."
-            echo "go=false" >> "$GITHUB_OUTPUT"
-          elif [[ "$succeeded" -gt 0 ]]; then
-            echo "::notice::Skipped: today's full price run already published successfully."
-            echo "go=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "go=true" >> "$GITHUB_OUTPUT"
-          fi
-
-\t' read -r id attempt; do
+          while IFS=$'\t' read -r id attempt; do
             if [[ -z "$id" ]]; then continue; fi
             jobs="$(gh api "repos/$REPO/actions/runs/$id/attempts/$attempt/jobs?per_page=100")"
             if jq -e 'any(.jobs[]?.steps[]?;
@@ -106,10 +93,7 @@ jobs:
               break
             fi
           done < <(jq -r '.[] | select(.status == "completed" and .conclusion == "success") | [.id, .run_attempt] | @tsv' <<<"$runs")
-          if [[ "$running" -gt 0 ]]; then
-            echo "::notice::Skipped: a full price run for today is still in progress."
-            echo "go=false" >> "$GITHUB_OUTPUT"
-          elif [[ "$succeeded" -gt 0 ]]; then
+          if [[ "$published" -eq 1 ]]; then
             echo "::notice::Skipped: today's full price run already published successfully."
             echo "go=false" >> "$GITHUB_OUTPUT"
           else
