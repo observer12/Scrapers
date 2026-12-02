@@ -109,7 +109,7 @@ def test_thailand_snippet_loads_as_both_shop_configs(tmp_path):
     # categories, verified live the same day.
     for shop_id in ("banana", "gist"):
         assert shops[shop_id]["method"] == "listing"
-        assert shops[shop_id]["require_stock"] is True
+        assert shops[shop_id]["require_stock"] is False  # cards label only unavailable stock
         assert shops[shop_id]["page_param"] == "page"
         assert set(shops[shop_id]["categories"]) == {
             "gpu", "cpu", "ram", "ssd", "mb", "psu"}
