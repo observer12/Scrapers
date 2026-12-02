@@ -119,8 +119,11 @@ def read_details(shop: dict, fetcher: Fetcher, result: ShopResult, listings: lis
                 _seen(result, category, title, l.url, price, ok, model)
                 count += 1
             continue
+        # Product pages use require_product_stock when a shop sets it (cards may stay lenient);
+        # other shops fall back to require_stock, as before.
         page = extract_product_page(
-            html, currency_hint=shop.get("currency"), require_stock=bool(shop.get("require_stock"))
+            html, currency_hint=shop.get("currency"),
+            require_stock=bool(shop.get("require_product_stock", shop.get("require_stock"))),
         )
         name = page.name or l.name
         snippet = page_text(html, name, 900)
