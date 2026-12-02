@@ -10,10 +10,24 @@ name: Update prices
 #   legacy  (PUBLISH_MODE unset)  The previous behaviour: push straight into pc-graph with PC_GRAPH_PUSH_TOKEN. Kept
 #           only until the switch-over is verified (README, "Publishing"); the token is now used by the push step
 #           alone and is no longer left on disk while the scraper runs.
+#
+# The run title marks a full production run: a dispatch with no shops (or a
+# schedule, which has no inputs) is "all shops"; a targeted shop run carries
+# its shop list. The guard reads this title from the runs API, which does not
+# expose dispatch inputs, so the title is the only way to tell a targeted run
+# from a full one. Runs started before this existed have the plain title
+# "Update prices" and the guard counts those as full.
+run-name: "Update prices (${{ github.event_name == 'workflow_dispatch' && inputs.shops || 'all shops' }})"
+
 on:
+  # The daily run is started at a fixed time (18:17 Bangladesh time) by the owner's server cron through
+  # workflow_dispatch: GitHub's own schedule has started this run 8 to 14 hours late. The schedules below
+  # stay only as backups. 12:17 UTC is the first backup; 17:17 UTC (23:17 Dhaka, same date) is the
+  # same-day retry if the 18:17 run failed. The guard job skips a backup when a full run for today's
+  # Dhaka date has published successfully. Workflow concurrency serializes runs.
   schedule:
-    # once a day, 18:17 Bangladesh time (12:17 UTC)
     - cron: "17 12 * * *"
+    - cron: "17 17 * * *"
   workflow_dispatch:
     inputs:
       shops:
@@ -33,7 +47,83 @@ permissions:
   contents: read
 
 jobs:
+  # Lets a scheduled (backup) run through only when no full run for today's
+  # Dhaka date is already running or has published successfully. Runs started
+  # by hand or by the server (workflow_dispatch) always go ahead. A targeted
+  # shop run never counts as a full run (its shop list is in the run title);
+  # a failed full run does not block the backup, so the later backup the same
+  # Dhaka day is the recovery path.
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" != "schedule" ]]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Today's Dhaka date as a UTC window: Dhaka midnight to Dhaka
+          # midnight is 18:00 UTC yesterday to 18:00 UTC today. A run counts
+          # for today only if it was created inside this window, so a run
+          # delayed past midnight, or one from the preceding Dhaka date, can
+          # never suppress today's backup. ISO timestamps sort as strings,
+          # so no date arithmetic is needed in jq.
+          day_start_epoch="$(TZ=Asia/Dhaka date -d 'today 00:00' +%s)"
+          day_start="$(date -u -d "@$day_start_epoch" +%Y-%m-%dT%H:%M:%SZ)"
+          day_end="$(date -u -d "@$((day_start_epoch + 86400))" +%Y-%m-%dT%H:%M:%SZ)"
+          url="repos/$REPO/actions/workflows/update-prices.yml/runs?created=%3E%3D$day_start&per_page=50"
+          # Full runs for today: created inside today's Dhaka window, and the
+          # title marks them full (or has no marker, from before the run-name
+          # existed). Targeted runs carry their shop list in the title and
+          # are excluded.
+          runs="$(gh api "$url" | jq --argjson self "$RUN_ID" --arg start "$day_start" --arg end "$day_end" '
+            [.workflow_runs[]
+             | select(.id != $self)
+             | select(.created_at >= $start and .created_at < $end)
+             | select(.display_title == "Update prices"
+                      or .display_title == "Update prices (all shops)")
+             | {id, run_attempt, status, conclusion}]
+          ')"
+          running="$(printf '%s' "$runs" | jq '[.[] | select(.status != "completed")] | length')"
+          published=0
+          # A run can report success without publishing anything: a skipped
+          # backup finishes "skipped", and a no-change run succeeds with the
+          # publish job skipped. Only a successful publish step in the run's
+          # last attempt counts as a publication, so a skipped run can never
+          # suppress the later backup.
+          while IFS=$'\t' read -r id attempt; do
+            if [[ -z "$id" ]]; then continue; fi
+            # A transient jobs-API failure must not block the backup: treat it
+            # as "no publish step found" and let the backup run.
+            jobs="$(gh api "repos/$REPO/actions/runs/$id/attempts/$attempt/jobs?per_page=100" 2>/dev/null || echo '{"jobs":[]}')"
+            if jq -e 'any(.jobs[]?.steps[]?;
+              (.name == "Publish (legacy push)" or .name == "Publish the release" or .name == "Publish")
+              and .conclusion == "success")' <<<"$jobs" >/dev/null; then
+              published=1
+              break
+            fi
+          done < <(jq -r '.[] | select(.status == "completed" and .conclusion == "success") | [.id, .run_attempt] | @tsv' <<<"$runs")
+          if [[ "$running" -gt 0 ]]; then
+            echo "::notice::Skipped: a full price run for today is still in progress."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          elif [[ "$published" -gt 0 ]]; then
+            echo "::notice::Skipped: today's full price run already published successfully."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
   scrape:
+    needs: guard
+    if: needs.guard.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 170
     outputs:
@@ -113,11 +203,10 @@ jobs:
           set -euo pipefail
           rsync -a --exclude='firestore_sync.json' --exclude='firestore_sync_error.txt' data/ pc-graph/data/
           cd pc-graph
-          git add -- data
-          if git diff --cached --quiet; then exit 0; fi
-          git -c user.name=price-bot -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "Prices $(TZ=Asia/Dhaka date '+%Y-%m-%d %H:%M')"
-          # A concurrent writer can advance main during collection. Never replay stale data over it.
-          git push --quiet "https://x-access-token:${PUSH_TOKEN}@github.com/observer12/pc-graph.git" HEAD:refs/heads/main
+          # A concurrent writer can advance main during collection. The script retries on top of the new main
+          # only when data/ there is still the baseline this run started from; it never replays stale data.
+          bash ../scripts/legacy_push.sh "https://x-access-token:${PUSH_TOKEN}@github.com/observer12/pc-graph.git" \
+            "Prices $(TZ=Asia/Dhaka date '+%Y-%m-%d %H:%M')"
 
       # ---- bundle hand-over: no credential that can write ----
       - name: Package what changed
