@@ -281,8 +281,8 @@ jobs:
         run: |
           set -euo pipefail
           tag="prices-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" "$tag.tar.gz.age" --title "Encrypted price bundle $tag" \
+          gh release create "$tag" "$tag.tar.gz.age" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Encrypted price bundle $tag" \
             --notes "Encrypted for the private pc-graph repository. Nothing here is readable without its key."
           # Keep the last 14; older bundles have long been ingested.
-          gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -E '^prices-[0-9]+(-[0-9]+)?$' | tail -n +15 \
-            | while read -r old; do gh release delete "$old" --cleanup-tag --yes; done || true
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName' | grep -E '^prices-[0-9]+(-[0-9]+)?$' | tail -n +15 \
+            | while read -r old; do gh release delete "$old" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes; done || true
