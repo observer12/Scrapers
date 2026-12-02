@@ -287,3 +287,18 @@ def test_pcthemes_banana_gist_read_product_pages_strictly_and_cards_leniently():
     for shop_id in ("pcthemes", "banana", "gist"):
         assert shops[shop_id]["require_stock"] is False
         assert shops[shop_id]["require_product_stock"] is True
+
+
+# Real product pages saved on 2026-12-02 from the live shops (PC Themes, GIST) by a CI fetch run.
+# Each carries its own availability in JSON-LD, so the strict product-page check decides them.
+@pytest.mark.parametrize("name,currency,in_stock", [
+    ("pcthemes_product_in.html", "SGD", True),
+    ("pcthemes_product_oos.html", "SGD", False),
+    ("gist_product_in.html", "THB", True),
+    ("gist_product_oos.html", "THB", False),
+])
+def test_real_product_pages_match_their_stock_under_strict_product_check(name, currency, in_stock):
+    from pcgraph.parse import extract_product_page
+
+    html = (Path(__file__).parent / "fixtures" / "regional" / name).read_text(encoding="utf-8")
+    assert extract_product_page(html, currency, require_stock=True).in_stock is in_stock
