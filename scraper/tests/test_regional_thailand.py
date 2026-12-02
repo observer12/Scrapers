@@ -252,9 +252,8 @@ def test_banana_listing_anchor_wraps_the_card(tmp_path):
     link's parent is already the grid. The generic reader used to climb
     straight past the card and find nothing; it now checks the link itself
     first (parse.py, 2026-11-27). Both fixture cards carry real live prices."""
-    shop = {"method": "listing", "currency": "THB", "require_stock": True,
-            "page_param": "page", "max_pages": 8,
-            "categories": {"gpu": BANANA_GPU}}
+    shops, _ = _thailand_shops()
+    shop = {**shops["banana"], "categories": {"gpu": BANANA_GPU}}
     pages = {BANANA_GPU + "?page=2": "", BANANA_GPU: fixture("banana_listing.html")}
     res = run_shop("banana", shop, FakeFetcher(pages), Store(tmp_path))
     assert res.errors == []
@@ -278,9 +277,8 @@ def test_gist_listing_thai_out_of_stock_pill_and_price_on_request(tmp_path):
     request" card (สอบถามราคา, no number) yields no item at all. Page 2 is
     robots-disallowed, so the category is never marked complete — expected,
     not an error."""
-    shop = {"method": "listing", "currency": "THB", "require_stock": True,
-            "page_param": "page", "max_pages": 2,
-            "categories": {"gpu": GIST_GPU}}
+    shops, _ = _thailand_shops()
+    shop = {**shops["gist"], "categories": {"gpu": GIST_GPU}}
     res = run_shop("gist", shop, FakeFetcher({GIST_GPU: fixture("gist_listing.html")},
                                              blocked=("page=",)), Store(tmp_path))
     assert res.errors == []
