@@ -3,8 +3,9 @@ name: Update prices
 # Collects prices once a day and hands them to the private pc-graph repository. Two ways of handing over:
 #
 #   bundle  (repository variable PUBLISH_MODE = bundle)  The scrape job holds NO write credential. It packages what
-#           changed, a second job with no scraper code encrypts it to the private repository's public key and
-#           attests where it came from, and publishes it as a release. The private repository pulls it and decides
+#           changed, the scrape job encrypts it to the private repository's public key before upload, and a
+#           second job with no scraper code verifies the ciphertext, attests where it came from, and publishes
+#           it as a release. The private repository pulls it and decides
 #           what to accept (scripts/ingest_prices.py there). A compromised scrape job can no longer write to production.
 #   legacy  (PUBLISH_MODE unset)  The previous behaviour: push straight into pc-graph with PC_GRAPH_PUSH_TOKEN. Kept
 #           only until the switch-over is verified (README, "Publishing"); the token is now used by the push step
@@ -133,16 +134,29 @@ jobs:
           elif [[ $code == 3 ]]; then echo "made=false" >> "$GITHUB_OUTPUT"
           else exit "$code"; fi
 
+      # The bundle leaves this job encrypted: the plaintext never reaches the artifact store, so a reader of
+      # the artifact sees only ciphertext. The recipient key is public (age1...), so this step needs no secret.
+      - name: Encrypt the bundle before upload
+        if: steps.bundle.outputs.made == 'true'
+        env:
+          RECIPIENT: ${{ vars.PC_GRAPH_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          [[ "$RECIPIENT" =~ ^age1[a-z0-9]{58}$ ]] || { echo "::error::variable PC_GRAPH_AGE_RECIPIENT is not an age public key (age1...)"; exit 1; }
+          sudo apt-get install -y --no-install-recommends age
+          age -r "$RECIPIENT" -o bundle.tar.gz.age bundle.tar.gz
+          rm bundle.tar.gz
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.bundle.outputs.made == 'true'
         with:
           name: price-bundle
-          path: bundle.tar.gz
+          path: bundle.tar.gz.age
           retention-days: 2
           if-no-files-found: error
 
-  # Runs no scraper code and installs nothing from PyPI: it only encrypts, attests and publishes the one file the
-  # scrape job produced. This is the only job with write permission.
+  # Runs no scraper code and installs nothing from PyPI: it only verifies the ciphertext, attests and publishes
+  # the one file the scrape job produced. This is the only job with write permission.
   publish:
     needs: scrape
     if: needs.scrape.outputs.bundle == 'true'
@@ -154,19 +168,20 @@ jobs:
       attestations: write
     env:
       GH_TOKEN: ${{ github.token }}
-      RECIPIENT: ${{ vars.PC_GRAPH_AGE_RECIPIENT }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: price-bundle
 
-      - name: Encrypt to the private repository's public key
+      # The scrape job encrypted the bundle; this job only checks it is ciphertext (an age file, and no
+      # plaintext bundle in the artifact) before attesting and publishing it. It holds no recipient key.
+      - name: Verify the bundle is ciphertext
         run: |
           set -euo pipefail
-          [[ "$RECIPIENT" =~ ^age1[a-z0-9]{58}$ ]] || { echo "::error::variable PC_GRAPH_AGE_RECIPIENT is not an age public key (age1...)"; exit 1; }
-          sudo apt-get install -y --no-install-recommends age
-          age -r "$RECIPIENT" -o "prices-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tar.gz.age" bundle.tar.gz
-          rm bundle.tar.gz
+          [[ ! -e bundle.tar.gz ]] || { echo "::error::the scrape job left a plaintext bundle in the artifact"; exit 1; }
+          [[ -f bundle.tar.gz.age ]] || { echo "::error::no encrypted bundle in the artifact"; exit 1; }
+          [[ "$(head -c 21 bundle.tar.gz.age)" == "age-encryption.org/v1" ]] || { echo "::error::the bundle is not an age file"; exit 1; }
+          mv bundle.tar.gz.age "prices-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tar.gz.age"
 
       - name: Attest where it came from
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
