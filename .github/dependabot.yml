@@ -1,0 +1,11 @@
+# Pins only stay safe if they keep moving: one grouped, reviewable pull request a week for the GitHub Actions.
+# Python is hash-locked by scripts/lock_python.sh (Dependabot cannot regenerate hashes); the CI job
+# "workflow-security" checks the locks are complete, and a person re-locks when an advisory appears.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      actions: { patterns: ["*"] }
+    commit-message: { prefix: "ci" }
