@@ -37,7 +37,7 @@ permissions:
 
 jobs:
   # Lets a scheduled (backup) run through only when no full run for today's
-  # Dhaka date has published successfully. Runs started
+  # Dhaka date is already running or has published successfully. Runs started
   # by hand or by the server (workflow_dispatch) always go ahead. A targeted
   # shop run never counts as a full run (its shop list is in the run title);
   # a failed full run does not block the backup, so the later backup the same
@@ -81,11 +81,18 @@ jobs:
                       or .display_title == "Update prices (all shops)")
              | {id, run_attempt, status, conclusion}]
           ')"
-          # A skipped backup can finish green. Only a successful publish step counts.
+          running="$(printf '%s' "$runs" | jq '[.[] | select(.status != "completed")] | length')"
           published=0
+          # A run can report success without publishing anything: a skipped
+          # backup finishes "skipped", and a no-change run succeeds with the
+          # publish job skipped. Only a successful publish step in the run's
+          # last attempt counts as a publication, so a skipped run can never
+          # suppress the later backup.
           while IFS=$'\t' read -r id attempt; do
             if [[ -z "$id" ]]; then continue; fi
-            jobs="$(gh api "repos/$REPO/actions/runs/$id/attempts/$attempt/jobs?per_page=100")"
+            # A transient jobs-API failure must not block the backup: treat it
+            # as "no publish step found" and let the backup run.
+            jobs="$(gh api "repos/$REPO/actions/runs/$id/attempts/$attempt/jobs?per_page=100" 2>/dev/null || echo '{"jobs":[]}')"
             if jq -e 'any(.jobs[]?.steps[]?;
               (.name == "Publish (legacy push)" or .name == "Publish the release" or .name == "Publish")
               and .conclusion == "success")' <<<"$jobs" >/dev/null; then
@@ -93,7 +100,10 @@ jobs:
               break
             fi
           done < <(jq -r '.[] | select(.status == "completed" and .conclusion == "success") | [.id, .run_attempt] | @tsv' <<<"$runs")
-          if [[ "$published" -eq 1 ]]; then
+          if [[ "$running" -gt 0 ]]; then
+            echo "::notice::Skipped: a full price run for today is still in progress."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          elif [[ "$published" -gt 0 ]]; then
             echo "::notice::Skipped: today's full price run already published successfully."
             echo "go=false" >> "$GITHUB_OUTPUT"
           else
