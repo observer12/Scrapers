@@ -4,16 +4,40 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
-      - name: Install dependencies
-        run: pip install -r scraper/requirements.txt pytest
+      - name: Install dependencies (hash-locked)
+        run: pip install --require-hashes -r scraper/requirements.txt -r scraper/requirements-dev.txt
       - name: Run tests
         working-directory: scraper
         run: python -m pytest tests/ -q
+
+  # The CI rules for this repository: every action pinned to a commit SHA, least-privilege tokens, no expression
+  # injection in `run:`, complete hash locks, and the tests of the publishing tools.
+  workflow-security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: pip install --require-hashes -r scraper/requirements.txt -r scraper/requirements-dev.txt
+      - run: |
+          python scripts/pin_actions.py --check
+          python scripts/lint_workflows.py
+          actionlint -color=false
+          python scripts/check_lock.py
+          python -m pytest -q scripts/tests

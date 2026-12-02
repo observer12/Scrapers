@@ -1,5 +1,15 @@
 name: Update prices
 
+# Collects prices once a day and hands them to the private pc-graph repository. Two ways of handing over:
+#
+#   bundle  (repository variable PUBLISH_MODE = bundle)  The scrape job holds NO write credential. It packages what
+#           changed, the scrape job encrypts it to the private repository's public key before upload, and a
+#           second job with no scraper code verifies the ciphertext, attests where it came from, and publishes
+#           it as a release. The private repository pulls it and decides
+#           what to accept (scripts/ingest_prices.py there). A compromised scrape job can no longer write to production.
+#   legacy  (PUBLISH_MODE unset)  The previous behaviour: push straight into pc-graph with PC_GRAPH_PUSH_TOKEN. Kept
+#           only until the switch-over is verified (README, "Publishing"); the token is now used by the push step
+#           alone and is no longer left on disk while the scraper runs.
 on:
   schedule:
     # once a day, 18:17 Bangladesh time (12:17 UTC)
@@ -26,20 +36,25 @@ jobs:
   scrape:
     runs-on: ubuntu-latest
     timeout-minutes: 170
+    outputs:
+      bundle: ${{ steps.bundle.outputs.made }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: scraper/requirements.txt
 
-      - name: Install scraper
-        run: pip install -r scraper/requirements.txt
+      - name: Install scraper (hash-locked)
+        run: pip install --require-hashes -r scraper/requirements.txt
 
-      - name: Load the current private price baseline
-        uses: actions/checkout@v5
+      - name: Load the current private price baseline (legacy, with a token)
+        if: vars.PUBLISH_MODE != 'bundle'
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: observer12/pc-graph
           ref: main
@@ -47,6 +62,19 @@ jobs:
           path: pc-graph
           fetch-depth: 1
           sparse-checkout: data
+          persist-credentials: false   # the token is not left in .git/config while the scraper runs
+
+      - name: Load the current private price baseline (bundle, with a read-only deploy key)
+        if: vars.PUBLISH_MODE == 'bundle'
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: observer12/pc-graph
+          ref: main
+          ssh-key: ${{ secrets.PC_GRAPH_READ_KEY }}
+          path: pc-graph
+          fetch-depth: 1
+          sparse-checkout: data
+          persist-credentials: false
 
       - name: Seed working data
         run: |
@@ -73,14 +101,99 @@ jobs:
           if [[ "$REFRESH_SITEMAPS" == "true" ]]; then args+=(--refresh-sitemaps); fi
           python -m pcgraph.run "${args[@]}"
 
-      - name: Verify history and publish
+      - name: Verify nothing was lost
+        run: python scripts/verify_history.py pc-graph/data data
+
+      # ---- legacy hand-over: push into pc-graph ----
+      - name: Publish (legacy push)
+        if: vars.PUBLISH_MODE != 'bundle'
+        env:
+          PUSH_TOKEN: ${{ secrets.PC_GRAPH_PUSH_TOKEN }}
         run: |
           set -euo pipefail
-          python scripts/verify_history.py pc-graph/data data
           rsync -a --exclude='firestore_sync.json' --exclude='firestore_sync_error.txt' data/ pc-graph/data/
           cd pc-graph
           git add -- data
           if git diff --cached --quiet; then exit 0; fi
           git -c user.name=price-bot -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "Prices $(TZ=Asia/Dhaka date '+%Y-%m-%d %H:%M')"
           # A concurrent writer can advance main during collection. Never replay stale data over it.
-          git push --quiet origin HEAD:refs/heads/main
+          git push --quiet "https://x-access-token:${PUSH_TOKEN}@github.com/observer12/pc-graph.git" HEAD:refs/heads/main
+
+      # ---- bundle hand-over: no credential that can write ----
+      - name: Package what changed
+        id: bundle
+        if: vars.PUBLISH_MODE == 'bundle'
+        env:
+          RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          base="$(git -C pc-graph rev-parse HEAD)"
+          code=0
+          python scripts/make_bundle.py --baseline pc-graph/data --candidate data --base-commit "$base" \
+            --run-id "$RUN_ID" --run-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --out bundle.tar.gz || code=$?
+          if [[ $code == 0 ]]; then echo "made=true" >> "$GITHUB_OUTPUT"
+          elif [[ $code == 3 ]]; then echo "made=false" >> "$GITHUB_OUTPUT"
+          else exit "$code"; fi
+
+      # The bundle leaves this job encrypted: the plaintext never reaches the artifact store, so a reader of
+      # the artifact sees only ciphertext. The recipient key is public (age1...), so this step needs no secret.
+      - name: Encrypt the bundle before upload
+        if: steps.bundle.outputs.made == 'true'
+        env:
+          RECIPIENT: ${{ vars.PC_GRAPH_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          [[ "$RECIPIENT" =~ ^age1[a-z0-9]{58}$ ]] || { echo "::error::variable PC_GRAPH_AGE_RECIPIENT is not an age public key (age1...)"; exit 1; }
+          sudo apt-get install -y --no-install-recommends age
+          age -r "$RECIPIENT" -o bundle.tar.gz.age bundle.tar.gz
+          rm bundle.tar.gz
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.bundle.outputs.made == 'true'
+        with:
+          name: price-bundle
+          path: bundle.tar.gz.age
+          retention-days: 2
+          if-no-files-found: error
+
+  # Runs no scraper code and installs nothing from PyPI: it only verifies the ciphertext, attests and publishes
+  # the one file the scrape job produced. This is the only job with write permission.
+  publish:
+    needs: scrape
+    if: needs.scrape.outputs.bundle == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write       # create the release
+      id-token: write       # sign the attestation
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: price-bundle
+
+      # The scrape job encrypted the bundle; this job only checks it is ciphertext (an age file, and no
+      # plaintext bundle in the artifact) before attesting and publishing it. It holds no recipient key.
+      - name: Verify the bundle is ciphertext
+        run: |
+          set -euo pipefail
+          [[ ! -e bundle.tar.gz ]] || { echo "::error::the scrape job left a plaintext bundle in the artifact"; exit 1; }
+          [[ -f bundle.tar.gz.age ]] || { echo "::error::no encrypted bundle in the artifact"; exit 1; }
+          [[ "$(head -c 21 bundle.tar.gz.age)" == "age-encryption.org/v1" ]] || { echo "::error::the bundle is not an age file"; exit 1; }
+          mv bundle.tar.gz.age "prices-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tar.gz.age"
+
+      - name: Attest where it came from
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: prices-*.tar.gz.age
+
+      - name: Publish the release
+        run: |
+          set -euo pipefail
+          tag="prices-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" "$tag.tar.gz.age" --title "Encrypted price bundle $tag" \
+            --notes "Encrypted for the private pc-graph repository. Nothing here is readable without its key."
+          # Keep the last 14; older bundles have long been ingested.
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -E '^prices-[0-9]+(-[0-9]+)?$' | tail -n +15 \
+            | while read -r old; do gh release delete "$old" --cleanup-tag --yes; done || true
