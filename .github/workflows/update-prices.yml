@@ -1,5 +1,16 @@
 name: Update prices
 
+# Collects prices once a day and hands them to the private pc-graph repository. Two ways of handing over:
+#
+#   bundle  (repository variable PUBLISH_MODE = bundle)  The scrape job holds NO write credential. It packages what
+#           changed, the scrape job encrypts it to the private repository's public key before upload, and a
+#           second job with no scraper code verifies the ciphertext, attests where it came from, and publishes
+#           it as a release. The private repository pulls it and decides
+#           what to accept (scripts/ingest_prices.py there). A compromised scrape job can no longer write to production.
+#   legacy  (PUBLISH_MODE unset)  The previous behaviour: push straight into pc-graph with PC_GRAPH_PUSH_TOKEN. Kept
+#           only until the switch-over is verified (README, "Publishing"); the token is now used by the push step
+#           alone and is no longer left on disk while the scraper runs.
+#
 # The run title marks a full production run: a dispatch with no shops (or a
 # schedule, which has no inputs) is "all shops"; a targeted shop run carries
 # its shop list. The guard reads this title from the runs API, which does not
@@ -192,11 +203,10 @@ jobs:
           set -euo pipefail
           rsync -a --exclude='firestore_sync.json' --exclude='firestore_sync_error.txt' data/ pc-graph/data/
           cd pc-graph
-          git add -- data
-          if git diff --cached --quiet; then exit 0; fi
-          git -c user.name=price-bot -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "Prices $(TZ=Asia/Dhaka date '+%Y-%m-%d %H:%M')"
-          # A concurrent writer can advance main during collection. Never replay stale data over it.
-          git push --quiet "https://x-access-token:${PUSH_TOKEN}@github.com/observer12/pc-graph.git" HEAD:refs/heads/main
+          # A concurrent writer can advance main during collection. The script retries on top of the new main
+          # only when data/ there is still the baseline this run started from; it never replays stale data.
+          bash ../scripts/legacy_push.sh "https://x-access-token:${PUSH_TOKEN}@github.com/observer12/pc-graph.git" \
+            "Prices $(TZ=Asia/Dhaka date '+%Y-%m-%d %H:%M')"
 
       # ---- bundle hand-over: no credential that can write ----
       - name: Package what changed
