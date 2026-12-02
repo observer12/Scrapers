@@ -11,7 +11,7 @@ import pytest
 
 from pcgraph import config
 from pcgraph.http import Blocked, FetchError
-from pcgraph.parse import parse_price_text
+from pcgraph.parse import extract_listings, parse_price_text
 from pcgraph.run import to_bdt
 from pcgraph.sources import run_shop
 from pcgraph.store import Store
@@ -238,3 +238,13 @@ def test_cached_quote_does_not_create_a_new_daily_point():
     new = Item("Ryzen", "", 17900.0, True, observed_at="2026-11-25T00:01:00+06:00")
     record_shop_days(days, "2026-11-24", "vedant", [old, new])
     assert days == {"2026-11-23": {"vedant": 18000.0}, "2026-11-25": {"vedant": 17900.0}}
+
+def test_strict_stock_requires_positive_evidence_on_visible_cards():
+    url = "https://example.com/catalogue"
+    card = '<article><a href="/product">Test graphics card model</a><span>AED 300</span><span>{status}</span></article>'
+    for status, available in [("", False), ("Available on request", False),
+                              ("Out of stock", False), ("Not in stock", False), ("In stock", True)]:
+        rows = extract_listings(card.format(status=status), url, "AED", require_stock=True)
+        assert len(rows) == 1
+        assert rows[0].in_stock is available
+    assert extract_listings(card.format(status=""), url, "AED")[0].in_stock
