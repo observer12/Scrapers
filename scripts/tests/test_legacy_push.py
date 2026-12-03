@@ -50,6 +50,9 @@ def repos(tmp_path: Path):
     run = tmp_path / "run"
     git(tmp_path, "clone", "-q", "--depth=1", "--filter=blob:none", "--sparse", remote.as_uri(), str(run))
     git(run, "sparse-checkout", "set", "data")
+    # As in the workflow: origin (the promisor remote of this blob-less checkout) cannot be reached without
+    # credentials; only the URL handed to the script can. 3 Dec 2026 failed exactly here.
+    git(run, "remote", "set-url", "origin", (tmp_path / "no-credentials.git").as_uri())
     return remote, seed, run
 
 
@@ -95,6 +98,24 @@ def test_retries_when_main_moved_outside_data(repos):
     assert remote_file(remote, "data/prices.json") == "new"
     assert remote_file(remote, "web/app.js") == "v2"  # the other writer's work is kept
     assert git(remote, "rev-parse", "main^") == moved  # and built on, not replaced
+    assert git(run, "remote", "get-url", "origin").endswith("no-credentials.git")  # credentials not left behind
+
+
+def test_retry_when_main_moved_with_larger_history(repos):
+    """More files and history, so the fetched pack carries deltas against objects the checkout lacks."""
+    remote, seed, run = repos
+    big = "".join(f"line {i} of a long file\n" for i in range(2000))
+    other_writer(seed, "web/app.js", big)
+    # The run starts here: its blob-less checkout knows web/app.js only by id.
+    git(run, "remote", "set-url", "origin", remote.as_uri())
+    git(run, "fetch", "-q", "--depth=1", "origin", "main")
+    git(run, "reset", "-q", "--hard", "FETCH_HEAD")
+    git(run, "remote", "set-url", "origin", (remote.parent / "no-credentials.git").as_uri())
+    write(run, "data/prices.json", "new\n")
+    other_writer(seed, "web/app.js", big.replace("line 7 ", "line seven "))  # small change: sent as a delta
+    result = push(run, remote)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert remote_file(remote, "data/prices.json") == "new"
 
 
 def test_refuses_when_data_changed_underneath(repos):
