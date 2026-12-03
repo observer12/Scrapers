@@ -55,8 +55,6 @@ shops:
     region: bd
     currency: BDT
     home: https://www.ryans.com
-    # The private Hostever runner owns this feed. Keep scheduled GitHub runs from replacing its status.
-    runner: home
     # Category pages list 100 products a page; osp=1 leaves out what is out of stock. (Reading every
     # product page from the sitemap took ~1,000 requests a day; this takes about 25.)
     method: listing
