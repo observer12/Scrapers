@@ -145,6 +145,11 @@ def is_unavailable(text: str) -> bool:
     return any(phrase in t for phrase in UNAVAILABLE)
 
 
+def _explicit_stock(availability: str) -> bool:
+    token = re.sub(r"[^a-z]", "", availability.lower().rstrip("/").rsplit("/", 1)[-1])
+    return token in {"instock", "limitedavailability"}
+
+
 def _soup(html: str) -> BeautifulSoup:
     return BeautifulSoup(html, "lxml")
 
@@ -200,16 +205,23 @@ def extract_listings(html: str, page_url: str, currency_hint: str | None = None,
             if not current:
                 node = node.parent
                 continue  # nothing yet, or only a "Save ৳..." badge / old price: keep climbing
+            card_text = _clean(node.get_text(" "))
+            in_stock = not is_unavailable(card_text)
+            if in_stock and require_stock:
+                in_stock = (
+                    not re.search(r"\bnot (?:currently )?in stock\b", card_text, re.I)
+                    and bool(re.search(r"\b(?:in stock|limited availability)\b", card_text, re.I))
+                )
             listings.append(Listing(
                 name=names[href],
                 url=href,
                 price=min(current),
-                in_stock=not is_unavailable(node.get_text(" ")),
+                in_stock=in_stock,
             ))
             break
     if not listings:
         # no product cards in the HTML: the page may carry its products as script data instead
-        listings = extract_embedded(html, page_url, require_stock=require_stock) or extract_flight_products(html, page_url)
+        listings = extract_embedded(html, page_url, require_stock=require_stock) or extract_flight_products(html, page_url, require_stock=require_stock)
     return listings
 
 
@@ -362,8 +374,7 @@ def extract_product_page(html: str, currency_hint: str | None = None, *, require
 
     availability = (ld or {}).get("availability", "") or meta_availability
     if require_stock:
-        token = re.sub(r"[^a-z]", "", availability.lower().rstrip("/").rsplit("/", 1)[-1])
-        in_stock = token in {"instock", "limitedavailability"}
+        in_stock = _explicit_stock(availability)
     elif availability:
         # Values arrive as schema.org URLs (".../OutOfStock"), plain words
         # ("out of stock") or hyphenated ("out-of-stock"): flatten
@@ -559,8 +570,15 @@ def extract_embedded(html: str, page_url: str, *, require_stock: bool = False) -
             continue
         button = _find(p, ("buttonState",))
         availability = str(_find(p, ("availability",)) or "").lower()
-        if isinstance(button, str):
+        flat = availability.replace(" ", "").replace("-", "")
+        explicit_out = any(w in flat for w in ("outofstock", "soldout", "discontinued", "preorder"))
+        if require_stock and explicit_out:
+            # strict shops: an explicit out-of-stock availability beats a buy button
+            in_stock = False
+        elif isinstance(button, str):
             in_stock = button.upper() in _IN_STOCK_BUTTONS
+        elif require_stock:
+            in_stock = _explicit_stock(availability)
         elif availability:
             in_stock = not any(w in availability for w in ("outofstock", "soldout", "discontinued", "preorder"))
         else:
@@ -618,7 +636,7 @@ def next_flight(html: str) -> str:
     return "".join(out)
 
 
-def extract_flight_products(html: str, page_url: str) -> list[Listing]:
+def extract_flight_products(html: str, page_url: str, *, require_stock: bool = False) -> list[Listing]:
     """Category pages that ship their product list as data: "products":[{"name", "slug", "price",
     "discounted_price", "stockStatus"}, ...] (Gadget & Gear)."""
     flight = next_flight(html)
@@ -638,9 +656,10 @@ def extract_flight_products(html: str, page_url: str) -> list[Listing]:
             except (TypeError, ValueError):
                 continue
             stock = str(p.get("stockStatus", "")).lower()
+            available = _explicit_stock(stock) if require_stock else "out" not in stock and "coming" not in stock
             out.append(Listing(name=_clean(html_lib.unescape(p["name"])),
                                url=urljoin(page_url, f"/product/{p['slug']}"), price=price,
-                               in_stock=price > 0 and "out" not in stock and "coming" not in stock))
+                               in_stock=price > 0 and available))
     seen, unique = set(), []
     for l in out:
         if l.url not in seen:

@@ -119,7 +119,12 @@ def read_details(shop: dict, fetcher: Fetcher, result: ShopResult, listings: lis
                 _seen(result, category, title, l.url, price, ok, model)
                 count += 1
             continue
-        page = extract_product_page(html, currency_hint=shop.get("currency"))
+        # Product pages use require_product_stock when a shop sets it (cards may stay lenient);
+        # other shops fall back to require_stock, as before.
+        page = extract_product_page(
+            html, currency_hint=shop.get("currency"),
+            require_stock=bool(shop.get("require_product_stock", shop.get("require_stock"))),
+        )
         name = page.name or l.name
         snippet = page_text(html, name, 900)
         rows = [(f"{name} {words}", price, ok) for words, price, ok in extract_variants(html)]
@@ -545,7 +550,7 @@ def run_search(shop_id: str, shop: dict, fetcher: Fetcher, store: Store, result:
     last = state.get("searched", {})
     budget = int(shop.get("searches_per_day", 150))
     order = _daily_share(models, last, budget, frozenset(shop.get("every_day") or ()), shop.get("others_every"))
-    reader = extract_amazon if shop.get("parser") == "amazon" else extract_listings
+    amazon = shop.get("parser") == "amazon"
     log(shop_id, f"searching {len(order)} of {len(models)} models today")
     warm_up = getattr(fetcher, "warm_up", None)
     if shop.get("warm_up", True) and order and warm_up and shop.get("home"):
@@ -563,7 +568,11 @@ def run_search(shop_id: str, shop: dict, fetcher: Fetcher, store: Store, result:
         refused = None
         try:
             html = fetcher.get(url)
-            found = reader(html, url)
+            if amazon:
+                found = extract_amazon(html, url)
+            else:
+                found = extract_listings(html, url, currency_hint=shop.get("currency"),
+                                         require_stock=bool(shop.get("require_stock")))
             low = html.lower()
             if not found and ("captcha" in low or "robot check" in low):
                 refused = "asked for a captcha"
