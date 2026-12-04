@@ -41,7 +41,16 @@ for ((i = 1; ; i++)); do
     echo "::error::Push to main refused $i times; prices not published."
     exit 1
   fi
-  git fetch --quiet --depth=1 "$remote" "+refs/heads/main:refs/remotes/publish/main"
+  # The checkout is blob-less and its promisor remote ("origin") has no credentials, so fetching from
+  # the URL directly made git download missing objects from origin and fail ("could not read Username",
+  # 3 Dec 2026). Fetch through origin, pointed at the authenticated URL for this step only, and blob-less.
+  if [[ -z "${origin_url+set}" ]]; then
+    origin_url="$(git remote get-url origin)"
+    trap 'git remote set-url origin "$origin_url"' EXIT
+  fi
+  git remote set-url origin "$remote"
+  git fetch --quiet --depth=1 --filter=blob:none origin "+refs/heads/main:refs/remotes/publish/main"
+  git remote set-url origin "$origin_url"
   new_main="$(git rev-parse refs/remotes/publish/main)"
   if [[ "$(git rev-parse "$new_main:data" 2>/dev/null || true)" != "$base_data" ]]; then
     echo "::error::data/ on main changed while prices were collected; not replaying older prices over it."
