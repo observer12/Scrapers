@@ -20,14 +20,14 @@ name: Update prices
 run-name: "Update prices (${{ github.event_name == 'workflow_dispatch' && inputs.shops || 'all shops' }})"
 
 on:
-  # The daily run is started at a fixed time (01:00 Bangladesh time) by the owner's server cron through
+  # The daily run is started at a fixed time (18:17 Bangladesh time) by the owner's server cron through
   # workflow_dispatch: GitHub's own schedule has started this run 8 to 14 hours late. The schedules below
-  # stay only as backups. 00:00 UTC (06:00 Dhaka) is the first backup; 12:17 UTC (18:17 Dhaka, same date)
-  # is the last retry if the 01:00 run failed. The guard job skips a backup when a full run for today's
+  # stay only as backups. 12:17 UTC is the first backup; 17:17 UTC (23:17 Dhaka, same date) is the
+  # same-day retry if the 18:17 run failed. The guard job skips a backup when a full run for today's
   # Dhaka date has published successfully. Workflow concurrency serializes runs.
   schedule:
-    - cron: "0 0 * * *"
     - cron: "17 12 * * *"
+    - cron: "17 17 * * *"
   workflow_dispatch:
     inputs:
       shops:
