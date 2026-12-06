@@ -55,23 +55,13 @@ shops:
     region: bd
     currency: BDT
     home: https://www.ryans.com
-    # Category pages list 100 products a page; osp=1 leaves out what is out of stock. (Reading every
-    # product page from the sitemap took ~1,000 requests a day; this takes about 25.)
-    method: listing
-    page_param: page
-    extra_params: {limit: 100, osp: 1}
-    max_pages: 15
-    categories:
-      gpu: https://www.ryans.com/category/desktop-component-graphics-card
-      cpu: https://www.ryans.com/category/desktop-component-processor
-      ram: https://www.ryans.com/category/desktop-component-desktop-ram
-      ssd: https://www.ryans.com/category/internal-ssd
-      mb: https://www.ryans.com/category/desktop-component-motherboard
-      psu: https://www.ryans.com/category/desktop-component-power-supply
-      mac:
-        - https://www.ryans.com/category/all-laptop-apple
-        - https://www.ryans.com/category/mini-pc-apple
-    detail_categories: [mac]   # Mac names are shortened in the list: read each Mac's page
+    # Category pages answer 403 since 1 Dec 2026 (GitHub runner, Hostever, and the
+    # browser engine alike), so read the product pages from the sitemap instead, the
+    # way TechLand works. Every product page is read, so Mac names come from the page
+    # itself; about 1,000 requests a day instead of about 25.
+    method: sitemap
+    sitemap: https://www.ryans.com/sitemap.xml
+    pages_per_day: 1200
 
   techland:
     name: TechLand BD
