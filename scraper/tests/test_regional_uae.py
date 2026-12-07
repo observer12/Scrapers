@@ -82,12 +82,16 @@ MICROLESS_SHOP = {
 def _uae_shops() -> dict:
     """UAE shop blocks: the merge snippet while it exists, else the merged
     config/shops.yaml (so these tests still run after the coordinator merges
-    the snippet and deletes it)."""
+    the snippet and deletes it). A snippet for another batch (no `ae`
+    shops in it) falls back to the merged config the same way."""
     root = Path(__file__).resolve().parents[2]
     snippet = root / "shops.yaml-snippet.yaml"
     if snippet.exists():
         parsed = yaml.safe_load(snippet.read_text(encoding="utf-8")) or {}
-        return parsed.get("shops", parsed)
+        ae = {sid: s for sid, s in parsed.get("shops", parsed).items()
+              if s.get("region") == "ae"}
+        if ae:
+            return ae
     all_shops = (yaml.safe_load((root / "config" / "shops.yaml").read_text(encoding="utf-8")) or {}).get("shops", {})
     return {sid: s for sid, s in all_shops.items() if s.get("region") == "ae"}
 

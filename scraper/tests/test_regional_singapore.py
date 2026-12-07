@@ -37,9 +37,16 @@ def _singapore_shops() -> dict:
     """Shop blocks for Singapore: the merge snippet while it exists, else the
     merged config/shops.yaml (so these tests still pass after the coordinator
     merges the snippet and deletes it). Only the Singapore region is returned
-    either way, so the dynacore-exclusion assertion holds after the merge."""
+    either way, so the dynacore-exclusion assertion holds after the merge.
+    A snippet for another batch (no `sg` shops in it) falls back to the
+    merged config the same way, so concurrent snippet branches do not
+    break these tests."""
     if SNIPPET.exists():
-        return yaml.safe_load(SNIPPET.read_text(encoding="utf-8")) or {}
+        parsed = yaml.safe_load(SNIPPET.read_text(encoding="utf-8")) or {}
+        sg = {sid: s for sid, s in parsed.get("shops", parsed).items()
+              if s.get("region") == "sg"}
+        if sg:
+            return sg
     all_shops = (yaml.safe_load((ROOT / "config" / "shops.yaml").read_text(encoding="utf-8")) or {}).get("shops", {})
     return {sid: s for sid, s in all_shops.items() if s.get("region") == "sg"}
 
@@ -125,12 +132,17 @@ def test_singapore_configs_load(tmp_path):
 def test_dynacore_is_excluded_but_documented():
     shops = _singapore_shops()
     assert set(shops) == {"viipc", "pcthemes"}, f"expected viipc + pcthemes, got {sorted(shops)}"
-    text = (SNIPPET.read_text(encoding="utf-8") if SNIPPET.exists()
-            else (ROOT / "config" / "shops.yaml").read_text(encoding="utf-8"))
-    assert "dynacore" in text.lower()
-    if SNIPPET.exists():
+    # The dynacore note lives in the Singapore snippet while it exists;
+    # otherwise in the merged config (viipc's comment). A snippet for
+    # another batch carries neither, so it falls back to the merged config.
+    if SNIPPET.exists() and "dynacore" in SNIPPET.read_text(encoding="utf-8").lower():
+        text = SNIPPET.read_text(encoding="utf-8")
+        assert "dynacore" in text.lower()
         assert DYNACORE_FILE_ID in text
         assert "DO NOT MERGE" in text  # the gap and its reasons stay in the snippet
+    else:
+        text = (ROOT / "config" / "shops.yaml").read_text(encoding="utf-8")
+        assert "dynacore" in text.lower()
 
 
 # ------------------------------------------------------------------ viipc shopify feed
