@@ -624,7 +624,8 @@ def run_products(shop_id: str, shop: dict, fetcher: Fetcher, result: ShopResult)
     """
     for url in shop.get("product_urls", []):
         try:
-            page = _product_page(shop, fetcher.get(url))
+            html = fetcher.get(url)
+            page = _product_page(shop, html)
         except Blocked:
             continue
         except FetchError as exc:
@@ -636,6 +637,12 @@ def run_products(shop_id: str, shop: dict, fetcher: Fetcher, result: ShopResult)
         # A reader that returns None (JIB: visible price N/A) means the page
         # has no price today: record the read, yield no item.
         model = recognize(page.name) if page and page.name else None
+        if model is None and page and page.name and re.search(r"\b(?:macbook|imac|mac mini|mac studio)\b", page.name, re.I):
+            # Macs: the configuration is in the key features, and Dazzle's
+            # sit past 700 chars (promo banner + delivery chrome) — read
+            # more, but not so much that a related product's line is named
+            # first (Dazzle names one past ~9000 chars)
+            model = recognize(f"{page.name} {page_text(html, page.name, 2000)}")
         _seen(result, model.category if model else None, page.name if page else "",
               url, page.price if page else None, page.in_stock if page else False, model)
         if page is None or page.price is None:
@@ -696,6 +703,55 @@ def run_shopify(shop_id: str, shop: dict, fetcher: Fetcher, result: ShopResult) 
         log(shop_id, f"{category}: {count} products")
         if read_ok:
             result.complete.add(category)
+
+
+def run_icentre(shop_id: str, shop: dict, fetcher: Fetcher, result: ShopResult) -> None:
+    """iCenter (icentre-bd.com) is an Angular shop: its product pages are
+    empty shells with no price in the HTML, so the only prices live in its
+    public product API — the same endpoint the site's own frontend calls
+    (robots.txt allows it; one request returns every product, 79 today).
+    Only the Macs are recorded: the shop is Macs-only here, the phones and
+    tablets are not a tracked category.
+    """
+    base = shop["home"].rstrip("/")
+    count = 0
+    limit = 100
+    for offset in range(0, int(shop.get("max_products", 1000)), limit):
+        url = with_params(f"{base}/api/public/products", {"limit": limit, "offset": offset})
+        try:
+            data = json.loads(fetcher.get(url))
+        except Exception as exc:
+            result.errors.append(f"products offset {offset}: {exc}")
+            return
+        result.pages_read += 1
+        rows = (data.get("payload") or {}).get("output") or []
+        for p in rows:
+            slug = str(p.get("slug") or "")
+            if not re.search(r"macbook|imac|mac-?mini|mac-?studio", slug):
+                continue        # iPhones, iPads, Watch, accessories: not tracked
+            title = re_html(str(p.get("title") or "")).strip()
+            if not title:
+                continue
+            try:
+                price = float(str(p.get("price")).replace(",", ""))
+            except (TypeError, ValueError):
+                continue
+            if price <= 0:
+                continue        # "Coming Soon": no price yet
+            url_p = f"{base}/mac/{slug}-{p.get('id')}"
+            try:
+                in_stock = str(p.get("availability") or "") == "In Stock" and int(p.get("stockCount") or 0) > 0
+            except (TypeError, ValueError):
+                in_stock = False
+            # the title writes storage as "256G"; the slug carries "256gb"
+            model = recognize(f"{title} {slug.replace('-', ' ')}", "mac")
+            result.items.append(Item(title, url_p, price, in_stock, model))
+            _seen(result, "mac", title, url_p, price, in_stock, model)
+            count += 1
+        if len(rows) < limit:
+            break
+    result.complete.add("mac")
+    log(shop_id, f"{count} Macs in the feed")
 
 
 def run_pricelist(shop_id: str, shop: dict, fetcher: Fetcher, store: Store, result: ShopResult) -> None:
@@ -760,6 +816,8 @@ def run_shop(shop_id: str, shop: dict, fetcher: Fetcher, store: Store, refresh_s
             run_products(shop_id, shop, fetcher, result)
         elif method == "shopify":
             run_shopify(shop_id, shop, fetcher, result)
+        elif method == "icentre":
+            run_icentre(shop_id, shop, fetcher, result)
         elif method == "pricelist":
             run_pricelist(shop_id, shop, fetcher, store, result)
     except Exception as exc:  # never let one shop stop the others

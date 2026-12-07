@@ -26,3 +26,36 @@ def test_techland_still_reads_its_sitemap():
     _, shops = config.load()
     assert shops["techland"]["method"] == "sitemap"
     assert shops["techland"]["sitemap"] == "https://www.techlandbd.com/sitemap.xml"
+
+
+def test_dazzle_reads_a_fixed_list_of_in_stock_macs():
+    _, shops = config.load()
+    dazzle = shops["dazzle"]
+    assert dazzle["method"] == "products"
+    assert dazzle["home"] == "https://dazzle.com.bd"
+    urls = dazzle["product_urls"]
+    assert len(urls) == 15
+    assert all(u.startswith("https://dazzle.com.bd/product/") for u in urls)
+    # every Mac line is covered, and nothing out of stock is listed: Dazzle
+    # publishes no stock in its structured data, so an out-of-stock page
+    # reports a stray price (e.g. ৳1,000 for a Studio) marked in stock
+    assert any("macbook-air-m5-13-inch-10-core-cpu-8-core-gpu" in u for u in urls)
+    assert any("macbook-neo" in u for u in urls)
+    assert any("imac-24-inch-2023-m3" in u for u in urls)
+    assert any("mac-mini-m4" in u for u in urls)
+    assert not any("mac-studio" in u for u in urls)
+
+
+def test_icentre_reads_its_product_api():
+    _, shops = config.load()
+    icentre = shops["icentre"]
+    assert icentre["method"] == "icentre"
+    assert icentre["home"] == "https://icentre-bd.com"
+
+
+def test_maczen_reads_its_sitemap():
+    _, shops = config.load()
+    maczen = shops["maczen"]
+    assert maczen["method"] == "sitemap"
+    assert maczen["sitemap"] == "https://www.maczenbd.com/sitemap.xml"
+    assert maczen["pages_per_day"] == 1200

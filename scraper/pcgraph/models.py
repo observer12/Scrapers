@@ -836,7 +836,10 @@ def _mac_storage(n: int, unit: str) -> str | None:
 def mac_parts(text: str) -> dict | None:
     """Line, screen size, chip, memory and storage of a Mac named in a title (and its key features)."""
     t = clean(text).replace("mac-mini", "mac mini").replace("macmini", "mac mini")
-    line = next(((key, label) for key, label in MAC_LINES if key in t), None)
+    # the line is the first one named in the text, not the first in the list:
+    # a long spec dump can mention another line later (a related product)
+    found = [(t.find(key), key, label) for key, label in MAC_LINES if key in t]
+    line = min(found)[1:] if found else None
     if not line:
         return None
     rest = t[t.find(line[0]):]
@@ -865,9 +868,10 @@ def mac_parts(text: str) -> dict | None:
         return None
     if line[1] == "MacBook Air" and size not in (13, 15) or line[1] == "MacBook Pro" and size not in (13, 14, 16):
         return None
-    # memory / storage: "16GB/512GB", "16/512GB", "24GB 1TB", "RAM: 16GB ... Storage: 512GB SSD"
+    # memory / storage: "16GB/512GB", "16/512GB", "24GB 1TB", "RAM: 16GB ... Storage: 512GB SSD",
+    # or a config list: "Storage : 16GB & 512GB 16GB & 1TB" (MacZen) — "&" joins the pair
     ram = storage = None
-    m = re.search(r"(?<![0-9])(\d{1,3})\s?(?:gb)?\s?(?:ram|unified memory|memory)?\s?[/|+,]\s?(\d{1,4})\s?(gb|tb)", t)
+    m = re.search(r"(?<![0-9])(\d{1,3})\s?(?:gb)?\s?(?:ram|unified memory|memory)?\s?[/|+,;&]\s?(\d{1,4})\s?(gb|tb)", t)
     max_ram = 512 if line[1] == "Mac Studio" else 128        # "512GB/1TB" is storage, not memory
     if m and int(m.group(1)) in MAC_RAM and int(m.group(1)) <= max_ram:
         ram, storage = int(m.group(1)), _mac_storage(int(m.group(2)), m.group(3))
@@ -897,11 +901,22 @@ def mac_family(p: dict) -> tuple[str, str]:
 
 
 def mac(title: str, hinted: bool = False) -> Model | None:
-    t = clean(title)
-    if _blocked(t, NOT_A_MAC, base=()) or _has(t, "used", "refurbished", "renewed"):
+    # same spelling normalisation as mac_parts, so the line position below
+    # is found for "mac-mini" titles too
+    t = clean(title).replace("mac-mini", "mac mini").replace("macmini", "mac mini")
+    if _has(t, "used", "refurbished", "renewed"):
         return None
     p = mac_parts(title)
     if not p:
+        return None
+    # Accessory words before the Mac's own name describe the product
+    # ("MagSafe adapter for MacBook"); after it they describe what ships
+    # with the Mac — Dazzle's spec lists the power adapter under Battery
+    # and the replacement cover under Dazzle Care — so only the words
+    # before the first Mac line name count against it.
+    line_pos = min((t.find(key) for key, _ in MAC_LINES if key in t), default=None)
+    head = t[:line_pos] if line_pos is not None else t
+    if _blocked(head, NOT_A_MAC, base=()):
         return None
     fkey, fname = mac_family(p)
     key = f"{fkey}-{p['ram']}gb-{p['storage'].lower()}"

@@ -263,6 +263,32 @@ def test_sitemap_shop_reads_part_pages_only(tmp_path):
     assert fetcher2.asked[0].endswith("gigabyte-geforce-rtx-5060-windforce-oc-8gb-graphics-card")
 
 
+def test_icentre_reads_its_product_api(tmp_path):
+    import json
+    shop = {"method": "icentre", "currency": "BDT", "home": "https://icentre-bd.com"}
+    feed = {"payload": {"total": 4, "output": [
+        {"id": 21, "slug": "macbook-air-13inch-2026-m5-chip-10core-cpu-8core-gpu-ram-16gb-ssd-512gb",
+         "title": "MacBook Air 13Inch(2026) | M5 Chip | 10Core CPU | 8Core GPU | Ram 16GB | SSD 512GB",
+         "price": 191900, "availability": "In Stock", "stockCount": 20},
+        {"id": 3, "slug": "macbook-neo-13inch-2026-a18-pro-chip-6core-cpu-5core-gpu-ram-8gb-ssd-256gb",
+         "title": "MacBook Neo 13Inch(2026) | A18 Pro Chip | 6Core CPU | 5Core GPU | Ram 8GB | SSD 256GB",
+         "price": 104900, "availability": "In Stock", "stockCount": 10},
+        {"id": 2, "slug": "imac-24inch-2026-m6-chip-10core-cpu-10core-gpu-ram-16gb-ssd-256gb",
+         "title": "iMac 24Inch (2026) | M6 Chip | 10Core CPU | 10Core GPU | Ram 16GB | SSD 256G",
+         "price": 0, "availability": "Coming Soon", "stockCount": 0},
+        {"id": 9, "slug": "iphone-17-pro-max-256gb",
+         "title": "iPhone 17 Pro Max 256GB", "price": 189900, "availability": "In Stock", "stockCount": 5},
+    ]}}
+    fetcher = FakeFetcher({"https://icentre-bd.com/api/public/products": json.dumps(feed)})
+    res = run_shop("icentre", shop, fetcher, Store(tmp_path))
+    assert cheapest(res, "macbook-air-13-m5-16gb-512gb") == 191900
+    assert cheapest(res, "macbook-neo-13-a18-pro-8gb-256gb") == 104900
+    # the Coming Soon iMac has no price, and the iPhone is not a tracked category
+    assert len(res.items) == 2
+    assert "mac" in res.complete and not res.errors
+    assert res.items[0].url == "https://icentre-bd.com/mac/macbook-air-13inch-2026-m5-chip-10core-cpu-8core-gpu-ram-16gb-ssd-512gb-21"
+
+
 def test_blocked_and_broken_pages_are_reported_not_fatal(tmp_path):
     shop = {"method": "listing", "currency": "BDT", "max_pages": 2,
             "categories": {"gpu": "https://shop.test/gpu"}}
@@ -640,6 +666,18 @@ def test_used_titles_recognised_only_when_allowed():
     ('MacBook Pro 16" M4 Pro Chip 24/512GB Space Black (Display Unit)', None),   # a shop's demo unit
     ("Laptop Sleeve for MacBook Air 13 M4", None),
     ("MacBook Pro M5 Chip 14-inch", None),                                         # which configuration?
+    ("13 inch MacBook Air (M5) Storage : 16GB & 512GB 16GB & 1TB", "macbook-air-13-m5-16gb-512gb"),  # MacZen: "&" joins the pair, first is the base config
+    ("Mac Studio (M5 Max, M5 Ultra) Storage : 36GB & 512GB 36GB & 1TB", "mac-studio-m5-max-36gb-512gb"),
+    ("Apple MacBook Air M5 13 Inch 10 Core CPU 8 Core GPU Ram: 16GB Unified Memory Storage: 512GB SSD "
+     "Battery: 53.8Wh 40W USB-C / MagSafe 3 Adapter", "macbook-air-13-m5-16gb-512gb"),  # Dazzle: the adapter ships with it
+    ("Apple MacBook Pro M5 Pro 14-inch 18 Core CPU 20 Core GPU With PROLED XDR Display "
+     "Battery: 72.6Wh Fast Charging Support (96W USB-C Power Adapter) RAM & Storage : 48/1TB "
+     "Dazzle Care+ New Replacement for 1 year Not Covered Physical Damage",
+     "macbook-pro-14-m5-pro-48gb-1tb"),  # Dazzle: adapter/cover/replacement all sit in the spec, after the name
+    ("MagSafe 3 Adapter for MacBook Air M5 13 inch 16GB/512GB", None),            # accessory first: still not a Mac
+    ("Replacement display assembly for MacBook Air M5 13 inch 16GB/512GB", None),
+    ("Apple MacBook Neo 13-inch 6-core CPU 5-core GPU RAM & Storage : 8/256GB 8/512GB",
+     "macbook-neo-13-a18-pro-8gb-256gb"),
 ])
 def test_macs(title, key):
     m = recognize(title)
