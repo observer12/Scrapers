@@ -9,7 +9,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 CATEGORIES = ("gpu", "cpu", "ram", "ssd", "mb", "psu", "mac")
-METHODS = ("listing", "sitemap", "search", "woocommerce", "saleecom", "shared", "archive", "products", "shopify", "pricelist")   # shared = feed_of   # archive = old prices only, never read
+METHODS = ("listing", "sitemap", "search", "woocommerce", "saleecom", "shared", "archive", "products", "shopify", "pricelist", "icentre")   # shared = feed_of   # archive = old prices only, never read
 REGIONS = ("bd", "in", "ae", "sg", "my", "th", "intl", "used")   # used = second-hand shops in Bangladesh; ae/sg/my/th are the regional shops from issue #21
 
 
