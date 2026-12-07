@@ -26,3 +26,33 @@ def test_techland_still_reads_its_sitemap():
     _, shops = config.load()
     assert shops["techland"]["method"] == "sitemap"
     assert shops["techland"]["sitemap"] == "https://www.techlandbd.com/sitemap.xml"
+
+
+def test_globalbrand_reads_its_sitemap():
+    """Global Brand's CPU category page stopped yielding products (2026-12-06
+    run: "no products found on .../components/processor"), so it reads its
+    sitemap instead, the way Ryans does. Verified 2026-12-08: 6,941 sitemap
+    URLs, 869 look like parts; 12/12 sampled product pages read."""
+    _, shops = config.load()
+    globalbrand = shops["globalbrand"]
+    assert globalbrand["method"] == "sitemap"
+    assert globalbrand["sitemap"] == "https://www.globalbrand.com.bd/sitemap.xml"
+    assert globalbrand["pages_per_day"] == 1200
+    for key in ("categories", "page_param", "extra_params", "max_pages", "detail_categories"):
+        assert key not in globalbrand
+
+
+def test_pcbstore_reads_its_sitemap():
+    """PCB Store's deep category pages 404 (2026-12-06 run: 6 errors, e.g. gpu
+    page 17, cpu page 11), so it enumerates from its sitemap index instead,
+    the way Ryans does. Verified 2026-12-08: 6,075 sitemap URLs, 1,200 look
+    like parts; 12/12 sampled product pages read. It keeps engine: browser,
+    the engine it already used."""
+    _, shops = config.load()
+    pcbstore = shops["pcbstore"]
+    assert pcbstore["method"] == "sitemap"
+    assert pcbstore["sitemap"] == "https://pcbstore.com.bd/sitemap.xml"
+    assert pcbstore["pages_per_day"] == 1200
+    assert pcbstore["engine"] == "browser"
+    for key in ("categories", "page_param", "extra_params", "max_pages", "detail_categories"):
+        assert key not in pcbstore

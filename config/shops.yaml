@@ -110,17 +110,16 @@ shops:
     region: bd
     currency: BDT
     home: https://www.pcbstore.com.bd
-    method: listing
-    engine: browser
-    page_param: page
-    max_pages: 30            # 12 products per page
-    categories:
-      gpu: https://www.pcbstore.com.bd/pc-components/graphics-card
-      cpu: https://www.pcbstore.com.bd/pc-components/processor
-      ram: https://www.pcbstore.com.bd/pc-components/desktop-ram
-      ssd: https://www.pcbstore.com.bd/pc-components/ssd
-      mb: https://www.pcbstore.com.bd/pc-components/motherboard
-      psu: https://www.pcbstore.com.bd/pc-components/power-supply
+    # Deep category pages 404 (2026-12-06 run: 6 errors, e.g. gpu page 17 and
+    # cpu page 11 — max_pages probes past the last page), so enumerate from
+    # the sitemap index instead, the way Ryans works. robots.txt allows it
+    # (only account/cart/admin paths are disallowed). Verified 2026-12-08:
+    # 6,075 sitemap URLs, 1,200 look like parts; 12/12 sampled product pages
+    # read, and a known in-stock page parses ৳47,000 in stock.
+    method: sitemap
+    sitemap: https://pcbstore.com.bd/sitemap.xml
+    pages_per_day: 1200
+    engine: browser          # keep the engine the shop already used
 
   binarylogic:
     name: Binary Logic
@@ -144,16 +143,16 @@ shops:
     region: bd
     currency: BDT
     home: https://www.globalbrand.com.bd
-    method: listing
-    page_param: page         # robots.txt allows only the first page of each category
-    max_pages: 5
-    categories:
-      gpu: https://www.globalbrand.com.bd/components/graphics-card
-      cpu: https://www.globalbrand.com.bd/components/processor
-      ram: https://www.globalbrand.com.bd/components/ram
-      ssd: https://www.globalbrand.com.bd/components/ssd
-      mb: https://www.globalbrand.com.bd/components/motherboard
-      psu: https://www.globalbrand.com.bd/components/power-supply
+    # Category pages stopped yielding products (2026-12-06 run: "no products
+    # found on .../components/processor"), so read the product pages from the
+    # sitemap instead, the way Ryans works. robots.txt declares the sitemap
+    # and allows it (only ?page=/sort=/limit= query URLs are disallowed).
+    # Verified 2026-12-08: 6,941 sitemap URLs, 869 look like parts
+    # (gpu 115, cpu 155, ram 83, ssd 126, mb 229, psu 151); 12/12 sampled
+    # product pages read, in-stock pages parse real prices.
+    method: sitemap
+    sitemap: https://www.globalbrand.com.bd/sitemap.xml
+    pages_per_day: 1200
 
   mdcomputers:
     name: MDComputers
