@@ -155,6 +155,75 @@ shops:
       mb: https://www.globalbrand.com.bd/components/motherboard
       psu: https://www.globalbrand.com.bd/components/power-supply
 
+  smartbd:
+    name: Smart Technologies
+    region: bd
+    currency: BDT
+    home: https://smartbd.com
+    method: woocommerce                 # WooCommerce Store API, like PC Palace
+    max_pages: 26            # 2,549 products in the feed, 100 per page
+    # Added 2026-12-08. Verified live from the VM: the Store API returns every
+    # product with BDT prices; 473 component rows (Graphics Card 101,
+    # Motherboard 131, SSD 77, RAM 72, Power Supply 33, Processor 8). The
+    # feed has 4 second-hand rows (earbuds, a watch, an audio source), but
+    # none has a PC-part model, so none can enter the price catalog and no
+    # smartbd_used split is needed. robots.txt allows the feed (only
+    # wp-admin, add-to-cart and upload paths are disallowed).
+
+  ultratech:
+    name: Ultra Technology
+    region: bd
+    currency: BDT
+    home: https://www.ultratech.com.bd
+    method: listing
+    page_param: page
+    max_pages: 9             # the site's robots.txt disallows /*?page=1, which also
+                             # blocks pages 10-19, so 9 is the most a listing run can read
+    delay_seconds: 4         # robots.txt asks Crawl-Delay: 20; the engine does not
+                             # read Crawl-Delay, so 4s is the repo's cautious level
+                             # (same as Newegg/Amazon) instead of the 1.5s default
+    categories:
+      gpu: https://www.ultratech.com.bd/graphics-card
+      cpu: https://www.ultratech.com.bd/processor
+      ram: https://www.ultratech.com.bd/ram
+      ssd: https://www.ultratech.com.bd/ssd
+      mb: https://www.ultratech.com.bd/motherboard
+      psu: https://www.ultratech.com.bd/power-supply
+    # Added 2026-12-08. Verified live from the VM: all six category URLs load
+    # (2,472 products in total); page 1 yields 23/24/24/20/24/24 priced
+    # listings. Needs the parse.py fix in the same commit: the Journal theme
+    # puts Quickview / Add to Cart / Compare buttons with href="#" inside
+    # every card, which used to hide all products from the reader.
+
+  computervillage:
+    name: Computer Village
+    region: bd
+    currency: BDT
+    home: https://www.computervillage.com.bd
+    method: listing
+    page_param: page
+    max_pages: 20
+    categories:
+      gpu: https://www.computervillage.com.bd/graphics-card
+      cpu: https://www.computervillage.com.bd/processor
+      ram: https://www.computervillage.com.bd/ram
+      ssd: https://www.computervillage.com.bd/ssd
+      mb: https://www.computervillage.com.bd/motherboard
+      psu: https://www.computervillage.com.bd/power-supply
+    # Added 2026-12-08. Verified live from the VM: the www host answers plain
+    # requests (the bare domain shows a Cloudflare challenge instead); there
+    # is no robots.txt (404), so nothing is disallowed. Page 1 yields
+    # 18/31/28/7/28/25 priced listings. Needs the same parse.py fix as
+    # UltraTech (Journal "#" buttons).
+
+  # NOT added 2026-12-08 (same review round): Universal Computer
+  # (universal.com.bd) and Creatus Computer (creatus.com.bd). Both are live
+  # OpenCart shops with real category pages and prices (confirmed by search
+  # results: /graphics-card on both), and both allow category pages in
+  # robots.txt — but both refuse this VM: Universal answers every page with
+  # a Cloudflare challenge, Creatus with HTTP 403, in both engines. The
+  # home runner may pass where this VM does not; retest there before adding.
+
   mdcomputers:
     name: MDComputers
     region: in

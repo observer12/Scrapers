@@ -108,6 +108,19 @@ def test_skyland_listing():
     assert got["asus-prime-rtx-5060-o8g"].in_stock is False
 
 
+def test_journal_hash_buttons_do_not_hide_products():
+    # UltraTech (Journal theme): every card has Quickview / Add to Cart /
+    # Compare buttons with href="#" inside the image div. The "#" used to
+    # resolve to the category page itself, whose long button text ("Compare
+    # this Product") named it as a product, so the climb stopped at the
+    # image div (two "products" inside) before ever reaching the price.
+    got = by_url(extract_listings(fixture("ultratech_listing.html"), "https://www.ultratech.com.bd/graphics-card"))
+    assert got["palit-geforce-gt-730-2gb-ddr3-graphics-card"].price == 5900
+    assert got["peladn-geforce-kaitian-gt-730-4gd3-4gb-gddr3-graphics-card"].price == 5500  # new, not the old 8,500
+    assert "graphics-card" not in got
+    assert len(got) == 2
+
+
 def test_mdcomputers_old_price_first_without_markup():
     got = by_url(extract_listings(fixture("mdcomputers_search.html"), "https://mdcomputers.in/index.php?route=product/search"))
     assert got["msi-rtx-5060-shadow-2x-oc-graphics-card-g5060-8s2c"].price == 56500
