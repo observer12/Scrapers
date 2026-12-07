@@ -154,10 +154,16 @@ def main(argv: list[str] | None = None) -> int:
     # ---- 1. shops that list everything (each in its own thread, each with its own polite fetcher)
     listing_shops = {sid: s for sid, s in shops.items() if s["method"] not in ("search", "shared")}
     search_shops = {sid: s for sid, s in shops.items() if s["method"] == "search"}
-    with ThreadPoolExecutor(max_workers=max(1, len(listing_shops))) as pool:
-        futures = {sid: pool.submit(run_shop, sid, shop, new_fetcher(shop), store, args.refresh_sitemaps)
-                   for sid, shop in listing_shops.items()}
-        results: dict[str, ShopResult] = {sid: f.result() for sid, f in futures.items()}
+    fetchers = {sid: new_fetcher(shop) for sid, shop in listing_shops.items()}
+    try:
+        with ThreadPoolExecutor(max_workers=max(1, len(listing_shops))) as pool:
+            futures = {sid: pool.submit(run_shop, sid, shop, fetchers[sid], store, args.refresh_sitemaps)
+                       for sid, shop in listing_shops.items()}
+            results: dict[str, ShopResult] = {sid: f.result() for sid, f in futures.items()}
+    finally:
+        # A Playwright fetcher holds a real browser: shut it down. A no-op for the other engines.
+        for fetcher in fetchers.values():
+            fetcher.close()
     # shops selling new and used: the used half of the feed is the second-hand market entry
     for sid, shop in shops.items():
         parent = results.get(shop.get("feed_of", ""))
@@ -211,7 +217,11 @@ def main(argv: list[str] | None = None) -> int:
                  and not is_group(k)]                                           # groups aren't searched
     to_search = popular_first(to_search, bd_today, store, all_shops)
     for sid, shop in search_shops.items():
-        results[sid] = run_shop(sid, shop, new_fetcher(shop), store, models=to_search)
+        fetcher = new_fetcher(shop)
+        try:
+            results[sid] = run_shop(sid, shop, fetcher, store, models=to_search)
+        finally:
+            fetcher.close()
 
     if args.dry_run:
         for sid, res in sorted(results.items()):

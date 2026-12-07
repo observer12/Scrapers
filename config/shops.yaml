@@ -307,9 +307,10 @@ shops:
     runner: home
     method: listing
     page_param: page
-    max_pages: 9   # the site refuses page 10 and deeper with 403 (verified 2026-11-21:
-                   # page 9 is 200, pages 10/11 are 403), so 9 is the most it serves;
-                   # mb/psu therefore cover ~216 of ~370 listings each
+    engine: playwright   # proof 2026-12-08: does a real browser get past page 10?
+    max_pages: 12   # proof only: page 10+ 403s on both other engines (verified 2026-11-21);
+                   # 12 tests whether the browser lifts the deep-pagination limit. Revert to 9
+                   # if it does not; mb/psu cover ~216 of ~370 listings each at 9.
     categories:
       gpu: https://uae.microless.com/graphic_cards/
       cpu: https://uae.microless.com/cpus/
@@ -449,15 +450,16 @@ shops:
     method: sitemap
     sitemap: https://idealtech.com.my/product-sitemap.xml
     pages_per_day: 150
+    engine: playwright   # proof 2026-12-08: real Chromium vs the 403 both other engines get
     # Only 3 standalone GPUs, all sold out as of 2026-11-19/20; category
     # pagination is broken (page 2 returns page 1), so enumeration comes
     # from product-sitemap.xml. LIVE BLOCKER: the runner gets HTTP 403 for
     # every Ideal Tech page from both engines (robots.txt is 200), like
     # Ryans — keep the config, it starts working if the block lifts.
-    # Even if reachable, two generic gaps cap the yield at 0 recognised
-    # GPUs until fixed: slug_might_be_part() rejects 'gv-r9070gaming-oc-
-    # 16gd' (no 'rx'/'radeon'), and bare MSI titles fail the gpu() hint
-    # gate without a category hint. See test_regional_malaysia.py xfails.
+    # The parser gaps once named here are fixed (slug accepts
+    # 'gv-r9070gaming-oc-16gd'; test_regional_malaysia.py has no xfails) —
+    # only the fetch block remains. Bare MSI titles without 'GeForce' /
+    # 'graphics card' in the title can still fail the gpu() hint gate.
 
   jib:
     require_stock: true
@@ -495,7 +497,7 @@ shops:
     method: sitemap
     sitemap: https://www.advice.co.th/sitemap.xml
     pages_per_day: 200
-    engine: browser
+    engine: playwright   # proof 2026-12-08: replaces browser (403 from this VM in both engines)
     product_parser: advice
     # DRY-RUN PROBLEM (2026-11-20): the repo Fetcher gets HTTP 403 on the
     # sitemap from this VM in BOTH engines (homepage itself 403s too;

@@ -104,7 +104,7 @@ def test_thailand_snippet_loads_as_both_shop_configs(tmp_path):
     assert shops["advice"]["method"] == "sitemap"
     assert shops["advice"]["sitemap"] == "https://www.advice.co.th/sitemap.xml"
     assert shops["advice"]["product_parser"] == "advice"
-    assert shops["advice"]["engine"] == "browser"
+    assert shops["advice"]["engine"] == "playwright"  # proof 2026-12-08: browser 403s
     # Banana IT + GIST Store (added 2026-11-27): listing pages, all six
     # categories, verified live the same day.
     for shop_id in ("banana", "gist"):
