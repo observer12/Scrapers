@@ -157,10 +157,18 @@ def _read_category(shop_id: str, shop: dict, fetcher: Fetcher, result: ShopResul
     count = 0
     finished = False
     for page in range(1, int(shop.get("max_pages", 15)) + 1):
-        params = dict(shop.get("extra_params") or {})
-        if page > 1:
-            params[shop.get("page_param", "page")] = page
-        url = with_params(base, params) if params else base
+        page_path = shop.get("page_path")
+        if page_path:
+            # Path pagination (Tsukumo): the base URL is the path without
+            # the page segment, e.g. /search/c20:2018/ + /p1/, /p2/ ...
+            url = base.rstrip("/") + page_path.format(page=page)
+            if shop.get("extra_params"):
+                url = with_params(url, dict(shop["extra_params"]))
+        else:
+            params = dict(shop.get("extra_params") or {})
+            if page > 1:
+                params[shop.get("page_param", "page")] = page
+            url = with_params(base, params) if params else base
         try:
             found = extract_listings(fetcher.get(url), url, currency_hint=shop.get("currency"),
                                      require_stock=bool(shop.get("require_stock")))

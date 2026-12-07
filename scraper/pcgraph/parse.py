@@ -25,11 +25,12 @@ from urllib.parse import urljoin, urlparse
 from bs4 import BeautifulSoup, Tag
 
 # AED/SGD/MYR/THB/RM/฿ are the regional shops from issue #21 (UAE, Singapore,
-# Malaysia, Thailand). "rm" is guarded with word boundaries so words ending
+# Malaysia, Thailand). AUD/CAD/JPY/¥/円 are the Australia/Canada/Japan shops
+# (2026-12-08). "rm" is guarded with word boundaries so words ending
 # in "rm" (firm, harm, form) followed by a number are not read as a price.
-CURRENCY = r"(?:৳|tk\.?|bdt|₹|rs\.?|inr|us\$|\$|usd|aed|sgd|myr|thb|(?<![a-z])rm(?![a-z])|฿)"
+CURRENCY = r"(?:৳|tk\.?|bdt|₹|rs\.?|inr|us\$|\$|usd|aed|sgd|myr|thb|(?<![a-z])rm(?![a-z])|฿|¥|円|aud|cad|jpy)"
 PRICE_TEXT = re.compile(
-    rf"(?P<label>[^\d৳₹$฿]{{0,30}}?)\s*"
+    rf"(?P<label>[^\d৳₹$¥฿円]{{0,30}}?)\s*"
     rf"(?P<c1>{CURRENCY})?\s*"
     rf"(?P<num>\d[\d,]*(?:\.\d{{1,2}})?)\s*"
     rf"(?P<c2>{CURRENCY})?\s*"
@@ -175,7 +176,12 @@ def extract_listings(html: str, page_url: str, currency_hint: str | None = None,
             names[href] = name
             anchors[href] = a
 
-    product_hrefs = {h for h, n in names.items() if len(n) >= MIN_NAME_LEN}
+    # A product name always carries a model number (RTX 5060, i9-14900K, 1TB...).
+    # Requiring a digit keeps long non-product links out of the card climb:
+    # Dospara puts a 16-character brand-feature link ("Palit製グラボの特長を見る＞")
+    # inside its product cards, and without this it reads as a second product
+    # in the card and the climb stops before reaching the price.
+    product_hrefs = {h for h, n in names.items() if len(n) >= MIN_NAME_LEN and any(c.isdigit() for c in n)}
 
     def hrefs_inside(node: Tag) -> set[str]:
         out = set()

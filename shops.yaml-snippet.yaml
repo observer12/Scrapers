@@ -1,0 +1,189 @@
+# New regions: Australia, Canada, Japan (2026-12-08) — six shops.
+# Delivered as a merge snippet (same pattern as the issue #21 regional
+# batches): the coordinator merges these blocks into config/shops.yaml
+# and deletes this file. Tests in scraper/tests/test_regional_au_ca_jp.py
+# read this snippet while it exists, else the merged config.
+#
+# Conventions (per Jolly, 2026-12-08): region is the 2-letter code
+# (au / ca / jp, like bd / us / sg); currency is the ISO 4217 code
+# (AUD / CAD / JPY). "CAN" is the country code for display only — it is
+# NOT the currency, so `currency: CAN` or `region: can` must never appear
+# here; either would break the FX lookup. National flags on the site
+# display are separate pc-graph-side work, not this snippet.
+#
+# Runner: all six are `runner: home`. Five of the six turn away this
+# validation VM (403 both engines, or unreachable through its proxy), so
+# the home runner settles them — the same precedent as PC Themes / Advice
+# / Ideal Tech. Dospara answers this VM (200, verified live) but stays on
+# home too: no regional shop uses GitHub Actions minutes in December 2026
+# (Jolly's no-spend rule; the allowance is nearly exhausted).
+#
+# FX follow-up (NOT in this snippet): pc-graph data/fx.json has no AUD,
+# CAD or JPY quotes yet. This PR adds the three quotes to the Scrapers
+# FX job (scraper/pcgraph/fx.py), so they land once update-prices.yml
+# runs it — but pc-graph itself must also accept the new regions/
+# currencies before these shops' prices can convert to BDT. Until then
+# the shops collect native-currency prices that cannot convert.
+
+scorptec:
+  require_stock: true
+  name: Scorptec
+  region: au
+  currency: AUD
+  home: https://www.scorptec.com.au
+  runner: home
+  engine: browser   # category pages are JS-rendered ("Please enable JavaScript" / "Loading" in cached renders)
+  method: listing
+  page_param: page
+  max_pages: 5
+  categories:
+    gpu: https://www.scorptec.com.au/product/graphics-cards
+    cpu: https://www.scorptec.com.au/product/cpu
+    ram: https://www.scorptec.com.au/product/memory
+    ssd: "https://www.scorptec.com.au/product/hard-drives-&-ssds/solid-state-drives--ssd"
+    mb: https://www.scorptec.com.au/product/motherboards
+    psu: https://www.scorptec.com.au/product/power-supplies
+  # Australia's largest PC parts retailer (20+ years, 10,000+ products).
+  # Verified 2026-12-08: 5 of 6 category URLs from the search crawler
+  # (gpu/mb/ram/psu stale cached copies; cpu cached 2025-01-29). The SSD
+  # listing page itself is home-runner-unverified (403 from this VM, no
+  # cached copy), but its path is proven by 10+ live product URLs, e.g.
+  # .../hard-drives-&-ssds/solid-state-drives--ssd/112569-snv3s-500g.
+  # robots.txt allows /product/ listing paths; cart/account/checkout/
+  # search and several sort/view query params are disallowed. Both
+  # engines answer 403 from this VM (datacenter-IP blocking) — the home
+  # runner settles it.
+
+pccasegear:
+  require_stock: true
+  name: PC Case Gear
+  region: au
+  currency: AUD
+  home: https://www.pccasegear.com
+  runner: home
+  engine: browser   # category pages render SEO text only in the crawler (no product cards) — the grid is JS
+  method: listing
+  page_param: page
+  max_pages: 8
+  categories:
+    gpu: https://www.pccasegear.com/category/193/graphics-cards
+    cpu: https://www.pccasegear.com/category/187/cpus
+    ram: https://www.pccasegear.com/category/186/memory
+    ssd: https://www.pccasegear.com/category/210_902/hard-drives-ssds/solid-state-drives-ssd
+    mb: https://www.pccasegear.com/category/138/motherboards
+    psu: https://www.pccasegear.com/category/15/power-supplies
+  # Melbourne, est. 2000. Verified 2026-12-08: all six category URLs from
+  # the live sitemap (crawled 2026-12-07 20:53 UTC). robots.txt allows
+  # /category/; checkout/cart/search/account/wishlist/admin/api and
+  # similar are disallowed. Both engines answer 403 from this VM — the
+  # home runner settles it.
+
+memoryexpress:
+  require_stock: true
+  name: Memory Express
+  region: ca
+  currency: CAD
+  home: https://www.memoryexpress.com
+  runner: home
+  method: listing
+  page_param: Page   # capital P: the site's own pagination links use ?Page=2
+  max_pages: 3   # one page returns every product ("Returned All of N Items"), so 3 is ample
+  categories:
+    gpu: https://www.memoryexpress.com/Category/VideoCards
+    cpu: https://www.memoryexpress.com/Category/Processors
+    ram: https://www.memoryexpress.com/Category/Memory
+    ssd: https://www.memoryexpress.com/Category/HardDrives
+    mb: https://www.memoryexpress.com/Category/Motherboards
+    psu: https://www.memoryexpress.com/Category/PowerSupplies
+  # Verified 2026-12-08 from fresh crawls (2026-12-07 20:54-20:55 UTC):
+  # gpu 186 items, cpu 88, ram 177, mb 265, psu 176. SSD is
+  # /Category/HardDrives ("SSD / Hard Drives", SSD facet 108) —
+  # /Category/SolidStateDrives 404s, confirmed by error. Prices read as
+  # "Reg: $X, $Y +, $Y After Rebate"; the after-rebate price equalled
+  # the sale price in every observed sample (~100 products, 5 categories),
+  # so the generic reader's current (non-old) price is the honest one.
+  # In-store-only deals are NOT chased — online prices only. robots.txt
+  # allows /Category/, /Products/, /Brand/; Search/Cart/Account/Checkout/
+  # Tool/api/ajax/Admin/Wishlist are disallowed. Both engines answer 403
+  # from this VM — the home runner settles it.
+
+canadacomputers:
+  require_stock: true
+  name: Canada Computers
+  region: ca
+  currency: CAD
+  home: https://www.canadacomputers.com
+  runner: home
+  engine: browser   # category pages render SEO text only in the crawler (no product cards) — the grid is JS
+  method: listing
+  page_param: page
+  max_pages: 3
+  categories:
+    gpu: https://www.canadacomputers.com/en/914/graphics-cards
+  # GPU-ONLY for now. The other five category IDs could not be confirmed
+  # from outside: the sitemap text render strips the <loc> URLs, the
+  # homepage is a Vue shell whose nav the crawler cannot see, and the
+  # openbox pages expose the category tree as text only (no links).
+  # Do NOT guess the IDs — the home runner can resolve CPU / RAM / SSD /
+  # motherboard / PSU from the live site nav and extend this entry.
+  # GPU URL crawled 2026-12-03. robots.txt allows /en/{id}/{slug}
+  # category pages; checkout/cart/account/search/login/order/wishlist/
+  # compare/quick-order/openbox/clearance are disallowed. Both engines
+  # answer 403 from this VM — the home runner settles it.
+
+dospara:
+  require_stock: true
+  name: Dospara
+  region: jp
+  currency: JPY
+  home: https://www.dospara.co.jp
+  runner: home
+  method: listing
+  extra_params: {sz: 100}   # Demandware: ?sz=100 returns up to ~100 products on one page
+  max_pages: 2   # page 2 repeats the same set; the reader's dedup ends the category
+  categories:
+    gpu: https://www.dospara.co.jp/BR31
+    cpu: https://www.dospara.co.jp/cpu
+    ram: https://www.dospara.co.jp/BR12
+    ssd: https://www.dospara.co.jp/BR115
+    mb: https://www.dospara.co.jp/BR21
+    psu: https://www.dospara.co.jp/BR83
+  # VERIFIED LIVE from this VM 2026-12-08 (the only one of the six that
+  # answers it): /BR31 is 200 with real prices — 94 listings at ?sz=100
+  # (e.g. GIGABYTE RTX 5090 ¥1,369,000; ASUS DUAL RTX 5070 ¥149,990) and
+  # /cpu 32 listings at ?sz=100 (e.g. AMD Ryzen 5 9500F ¥35,830). The
+  # other four category URLs come from the live /parts hub HTML. Prices
+  # are bare numbers with a 円 suffix ("94,780円") — parsed via the JPY
+  # currency hint (¥/円 added to parse.py). Brand-feature links inside
+  # cards needed the digit rule in parse.py. robots.txt allows /BR*,
+  # /cpu, /parts; cart/mypage/checkout/search and used-item query paths
+  # are disallowed. Answers datacenter IPs but stays on home per the
+  # no-Actions-minutes rule for regional shops (see header).
+
+tsukumo:
+  require_stock: true
+  name: Tsukumo
+  region: jp
+  currency: JPY
+  home: https://shop.tsukumo.co.jp
+  runner: home
+  method: listing
+  page_path: "/p{page}/"   # pagination is in the path: /search/c20:2018/p1/, /p2/ ...
+  max_pages: 8
+  categories:
+    gpu: https://shop.tsukumo.co.jp/search/c20:2018/
+    cpu: https://shop.tsukumo.co.jp/search/c20:2005/
+    ram: https://shop.tsukumo.co.jp/search/c20:2010/
+    ssd: https://shop.tsukumo.co.jp/search/c20:2014/
+    mb: https://shop.tsukumo.co.jp/search/c20:2017/
+    psu: https://shop.tsukumo.co.jp/search/c20:2028/
+  # Verified 2026-12-08: all six category codes from search results with
+  # matching page titles; the GPU page was opened and confirmed
+  # ("検索結果：PCパーツ,ビデオカード"). Prices are in plain HTML as
+  # "ネット価格： ¥XX,XXX(税込)"; stock as 在庫あり / 在庫わずか /
+  # 在庫限り / 予約受付中 / お取り寄せ. The SSD category also lists
+  # portable/external SSDs — the matcher only recognises internal models.
+  # robots.txt allows /search/c20:XXXX/ (only /akinlist, /mypage/,
+  # /search/go, /nav/, /computer/, /features/test_* are disallowed).
+  # Unreachable from this VM (the proxy closes the connection) — the home
+  # runner settles it.

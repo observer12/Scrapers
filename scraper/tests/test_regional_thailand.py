@@ -71,10 +71,15 @@ def _thailand_shops() -> tuple[dict, str]:
     """(Thailand shop blocks, raw config text carrying the branch-exclusion
     note): the merge snippet while it exists, else the merged
     config/shops.yaml (so this test still passes after the coordinator
-    merges the snippet and deletes it)."""
+    merges the snippet and deletes it). A snippet for another batch (no
+    `th` shops in it) falls back to the merged config the same way."""
     if (ROOT / "shops.yaml-snippet.yaml").exists():
         raw = (ROOT / "shops.yaml-snippet.yaml").read_text(encoding="utf-8")
-        return yaml.safe_load(raw) or {}, raw
+        parsed = yaml.safe_load(raw) or {}
+        th = {sid: s for sid, s in parsed.get("shops", parsed).items()
+              if s.get("region") == "th"}
+        if th:
+            return th, raw
     raw = (ROOT / "config" / "shops.yaml").read_text(encoding="utf-8")
     all_shops = (yaml.safe_load(raw) or {}).get("shops", {})
     return {sid: s for sid, s in all_shops.items() if s.get("region") == "th"}, raw
