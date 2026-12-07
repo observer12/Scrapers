@@ -1,14 +1,14 @@
-"""Tests for the Singapore regional shops from issue #21 (Vii PC + PC Themes).
+"""Tests for the Singapore regional shops from issue #21 (Vii PC + PC Themes
++ Dynacore).
 
 Vii PC is a Shopify shop: its public products.json feed returns every
 product with variant prices and stock, so the tracker reads real prices
 (method: shopify). PC Themes is a second Singapore shop (Sim Lim Square)
-read with the generic listing reader. Dynacore is deliberately NOT wired
-in (see the snippet): its current list is a Google Drive PDF whose /view
-URL serves tokenised viewer HTML, not the PDF bytes, and the
-direct-download form is robots-disallowed. These tests pin the viipc /
-pcthemes config and reader behaviour, and the robots evidence behind the
-dynacore exclusion.
+read with the generic listing reader. Dynacore joined in Dec 2026, also
+as a Shopify shop: its old Google Drive PDF price list is gone and its
+products.json feed is live. The Drive-robots tests at the bottom stay as
+documentation of why the PDF route was unusable. These tests pin the
+viipc / pcthemes / dynacore config and reader behaviour.
 """
 
 import json
@@ -37,7 +37,7 @@ def _singapore_shops() -> dict:
     """Shop blocks for Singapore: the merge snippet while it exists, else the
     merged config/shops.yaml (so these tests still pass after the coordinator
     merges the snippet and deletes it). Only the Singapore region is returned
-    either way, so the dynacore-exclusion assertion holds after the merge."""
+    either way, so the dynacore assertions hold after the merge."""
     if SNIPPET.exists():
         return yaml.safe_load(SNIPPET.read_text(encoding="utf-8")) or {}
     all_shops = (yaml.safe_load((ROOT / "config" / "shops.yaml").read_text(encoding="utf-8")) or {}).get("shops", {})
@@ -95,9 +95,13 @@ PCT_CATEGORIES = {"gpu": "https://www.pcthemes.com.sg/video-card-graphics-card",
                   "psu": "https://www.pcthemes.com.sg/power-supply"}
 
 
+DYNACORE_CATEGORIES = {"gpu": "gpu", "cpu": "cpu", "ram": "ram",
+                       "ssd": "ssd", "mb": "motherboard", "psu": "psu"}
+
+
 def test_singapore_configs_load(tmp_path):
     shops = _singapore_shops()
-    assert set(shops) == {"viipc", "pcthemes"}, f"expected viipc + pcthemes, got {sorted(shops)}"
+    assert set(shops) == {"viipc", "pcthemes", "dynacore"}, f"expected viipc + pcthemes + dynacore, got {sorted(shops)}"
     root = tmp_path
     (root / "config").mkdir()
     (root / "config" / "shops.yaml").write_text(
@@ -121,16 +125,26 @@ def test_singapore_configs_load(tmp_path):
     assert pct["home"] == "https://www.pcthemes.com.sg"
     assert pct["categories"] == PCT_CATEGORIES
 
+    dyn = loaded["dynacore"]
+    assert dyn["method"] == "shopify"
+    assert dyn["region"] == "sg"
+    assert dyn["currency"] == "SGD"
+    assert dyn["runner"] == "home"
+    assert dyn["home"] == "https://dynacoretech.com"
+    assert dyn["categories"] == DYNACORE_CATEGORIES
+    assert "pricelist_url" not in dyn and "pricelist_index" not in dyn  # the PDF is gone
 
-def test_dynacore_is_excluded_but_documented():
+
+def test_dynacore_is_configured_as_shopify():
+    """The Dec 2026 change: Dynacore's price list moved off Google Drive
+    onto its own Shopify storefront, so the exclusion is gone and the shop
+    is read from its products.json feed like Vii PC."""
     shops = _singapore_shops()
-    assert set(shops) == {"viipc", "pcthemes"}, f"expected viipc + pcthemes, got {sorted(shops)}"
+    assert "dynacore" in shops
+    assert shops["dynacore"]["method"] == "shopify"
     text = (SNIPPET.read_text(encoding="utf-8") if SNIPPET.exists()
             else (ROOT / "config" / "shops.yaml").read_text(encoding="utf-8"))
-    assert "dynacore" in text.lower()
-    if SNIPPET.exists():
-        assert DYNACORE_FILE_ID in text
-        assert "DO NOT MERGE" in text  # the gap and its reasons stay in the snippet
+    assert "Dynacore is deliberately NOT configured" not in text
 
 
 # ------------------------------------------------------------------ viipc shopify feed
@@ -207,6 +221,54 @@ def test_viipc_shopify_all_variants_out_of_stock_keeps_lowest_price(tmp_path):
     assert item.model is not None and item.model.key == "rtx-5060-8gb"
 
 
+# ------------------------------------------------------------------ dynacore shopify feed
+
+def test_dynacore_shopify_feed(tmp_path):
+    """The five GPU products from Dynacore's live gpu feed, fetched
+    2026-12-08 (titles carry a trailing product code, as the shop writes
+    them). The O8G/O32G cards prove the VRAM reader handles ASUS's OC
+    suffix; the graphics-card holder and a motherboard+CPU bundle title
+    must not be recognised as any part, so their prices never land on a
+    bare part."""
+    shop = _singapore_shops()["dynacore"]
+    gpu = [
+        _viipc_product("ASUS GEFORCE DUAL RTX5060Ti O8G TWIN FAN OC GDDR7  - 4711387994290",
+                       "asus-geforce-dual-rtx5060ti-o8g-twin-fan-oc-gddr7",
+                       [("Default Title", "959.00", True)]),
+        _viipc_product("ASUS Dual Radeon RX9060XT 8G GDDR6 GRAPHICS CARD - DUAL-RX9060XT-8G - 197105994263",
+                       "asus-dual-radeon-rx9060xt-8g-gddr6-graphics-card",
+                       [("Default Title", "799.00", True)]),
+        _viipc_product("ASUS Prime Radeon RX9070XT OC Edition 16GB GDDR6 Graphics card - 4711387829585",
+                       "asus-prime-radeon-rx9070xt-oc-edition-16gb-gddr6-graphics-card",
+                       [("Default Title", "1599.00", True)]),
+        _viipc_product("ASUS GEFORCE TUF GAMING RTX5090 O32G TRIPLE FAN OC GDDR7 - 4711387890325",
+                       "asus-geforce-tuf-gaming-rtx5090-o32g-triple-fan-oc-gddr7",
+                       [("Default Title", "12549.00", True)]),
+        _viipc_product("ASUS ROG Herculx Graphics Card Holder - 195553206389",
+                       "asus-rog-herculx-graphics-card-holder",
+                       [("Default Title", "89.00", True)]),
+    ]
+    bundle = _viipc_product("ASUS ROG Strix B650E-F Gaming WiFi AMD Ryzen 7 7800X3D Processor Bundle",
+                            "asus-rog-strix-b650e-f-gaming-wifi-amd-ryzen-7-7800x3d-processor-bundle",
+                            [("Default Title", "1249.00", True)])
+    pages = {}
+    for handle in DYNACORE_CATEGORIES.values():
+        pages[f"https://dynacoretech.com/collections/{handle}/products.json?limit=250&page=1"] = (
+            _viipc_feed(gpu if handle == "gpu" else [bundle] if handle == "motherboard" else []))
+    res = run_shop("dynacore", shop, DictFetcher(pages), Store(tmp_path))
+    assert res.errors == []
+    assert res.complete == {"gpu", "cpu", "ram", "ssd", "mb", "psu"}
+    by_title = {it.title: it for it in res.items}
+    assert len(res.items) == 6  # 5 gpu + the bundle (recorded, but model None)
+    assert by_title["ASUS GEFORCE DUAL RTX5060Ti O8G TWIN FAN OC GDDR7  - 4711387994290"].model.key == "rtx-5060-ti-8gb"
+    assert by_title["ASUS Dual Radeon RX9060XT 8G GDDR6 GRAPHICS CARD - DUAL-RX9060XT-8G - 197105994263"].model.key == "rx-9060-xt-8gb"
+    assert by_title["ASUS Prime Radeon RX9070XT OC Edition 16GB GDDR6 Graphics card - 4711387829585"].model.key == "rx-9070-xt-16gb"
+    assert by_title["ASUS GEFORCE TUF GAMING RTX5090 O32G TRIPLE FAN OC GDDR7 - 4711387890325"].model.key == "rtx-5090-32gb"
+    assert by_title["ASUS ROG Herculx Graphics Card Holder - 195553206389"].model is None
+    assert by_title["ASUS ROG Strix B650E-F Gaming WiFi AMD Ryzen 7 7800X3D Processor Bundle"].model is None
+    assert all(it.price > 0 and it.in_stock for it in res.items)
+
+
 def test_viipc_shopify_feed_failure_is_reported_not_fatal(tmp_path):
     shop = _singapore_shops()["viipc"]
     res = run_shop("viipc", shop, DictFetcher({}), Store(tmp_path))
@@ -259,7 +321,10 @@ def test_pcthemes_listing_parses_price_and_stock(tmp_path):
     assert pre_order.price == 2199.00 and pre_order.in_stock is False  # pre-order is not stock
 
 
-# ------------------------------------------------------------------ dynacore: why it stays out
+# ------------------------------------------------------------------ dynacore: the PDF route that stayed out
+# (kept as documentation: the tests below pin why a Drive PDF could never
+# be tracked. The shop itself is now read from its Shopify feed — see
+# test_dynacore_shopify_feed below.)
 
 # drive.google.com robots.txt as fetched 2026-11-19 (only the rules that
 # decide the Dynacore URLs; the file also allows /support/, /Doc, /viewer,
@@ -288,8 +353,8 @@ def test_dynacore_viewer_html_hashes_as_a_spurious_edition_change(tmp_path):
     """The /view URL serves the Drive viewer HTML page (session-tokenised
     drive-viewer image URLs), not the PDF bytes. The tracker hashes whatever
     bytes it gets, so two fetches of the same PDF edition look like an
-    edition change. That is why dynacore stays out until a direct file URL
-    that robots allows exists."""
+    edition change. That is why the PDF route was unusable; the shop is now
+    read from its Shopify feed instead (see test_dynacore_shopify_feed)."""
     shop = {"method": "pricelist", "currency": "SGD", "pricelist_url": DYNACORE_VIEW_URL}
     first = FakeFetcher({DYNACORE_VIEW_URL: (b"<html>viewer AKGpihZ-token-one</html>", None)})
     res = run_shop("dynacore", shop, first, Store(tmp_path))

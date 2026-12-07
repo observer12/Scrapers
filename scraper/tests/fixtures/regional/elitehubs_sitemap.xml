@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic fixture modeled on the EliteHubs sitemap index observed in the
+     2026-12-08 probe (the live index lists sitemap_products_1.xml with 1,001
+     product URLs, plus collections/pages sitemaps). Representative excerpt. -->
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <sitemap><loc>https://elitehubs.com/sitemap_products_1.xml</loc></sitemap>
+  <sitemap><loc>https://elitehubs.com/sitemap_collections_1.xml</loc></sitemap>
+  <sitemap><loc>https://elitehubs.com/sitemap_pages_1.xml</loc></sitemap>
+</sitemapindex>

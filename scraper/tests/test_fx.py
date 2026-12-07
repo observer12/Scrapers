@@ -11,9 +11,9 @@ from pcgraph.store import Store
 class ExchangeRateTests(unittest.TestCase):
     def test_snapshot_rejects_wrong_date_and_bad_values(self):
         today = date(2026, 11, 17)
-        valid = {"date": "2026-11-16", "usd": {"bdt": 125.18, "inr": 94.1, "aed": 3.67, "sgd": 1.29, "myr": 4.12, "thb": 32.4}}
+        valid = {"date": "2026-11-16", "usd": {"bdt": 125.18, "inr": 94.1, "aed": 3.67, "sgd": 1.29, "myr": 4.12, "thb": 32.4, "gbp": 0.75}}
         self.assertEqual(snapshot(valid, "latest", today),
-                         ("2026-11-16", {"BDT": 125.18, "INR": 94.1, "AED": 3.67, "SGD": 1.29, "MYR": 4.12, "THB": 32.4}))
+                         ("2026-11-16", {"BDT": 125.18, "INR": 94.1, "AED": 3.67, "SGD": 1.29, "MYR": 4.12, "THB": 32.4, "GBP": 0.75}))
         with self.assertRaises(ValueError):
             snapshot(valid, "2026-11-17", today)
         with self.assertRaises(ValueError):
