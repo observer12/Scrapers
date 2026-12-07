@@ -275,12 +275,15 @@ shops:
   # ---- Regional shops (issue #21). All run on the home runner only
   # (runner: home, scripts/run_home.sh); GitHub skips them. Prices are
   # recorded in native currency; dated conversion to BDT uses data/fx.json
-  # (AED/SGD/MYR/THB quotes land once the FX job runs with the new code).
+  # (AED/SGD/MYR/THB/GBP quotes land once the FX job runs with the new code).
   # RUNNER HISTORY: Vedant, Microless and ALL IT were briefly on GitHub
   # Actions (commit 9842c38d, 27 Nov 2026) so the Actions runner could
   # collect regional data; Jolly moved them back to home the same day —
   # the Actions free allowance was exhausted (2,060/2,000 min in Nov 2026)
   # and he will not pay, so NO regional shop uses Actions minutes.
+  # NOTE: several entries below still say "runner: github" from before that
+  # move; new regional shops are added with "runner: home" and the old
+  # values are left alone until Jolly asks for a cleanup pass.
   vedant:
     require_stock: true
     name: Vedant Computers
@@ -297,6 +300,32 @@ shops:
     # Pilot budget: 200 part pages/day (~5 min); raise after the pilot.
     # Verified 2026-11-20: 20 listings, 20 recognised, 0 problems in the
     # dry-run; 19 of the first 20 were out of stock (genuine, spot-checked).
+
+  elitehubs:
+    require_stock: true
+    name: EliteHubs
+    region: in
+    currency: INR
+    home: https://elitehubs.com
+    runner: home
+    method: sitemap
+    sitemap: https://elitehubs.com/sitemap.xml
+    pages_per_day: 1200
+    # Added 2026-12-08: big Mumbai retailer, often the cheapest Indian
+    # seller. Shopify store, but its collections are faceted (per wattage /
+    # capacity / VRAM), so no single collection per component category and
+    # the shopify method does not fit. The sitemap lists every product page
+    # and the generic product-page reader parses Shopify pages (verified
+    # live 2026-12-08 from this VM: the sitemap index holds 13,351 URLs,
+    # 4,867 part-looking; a bounded 40-page sample read 40/40 with 40
+    # recognised and 0 problems; an RTX 2060 page parses to Rs. 22,201,
+    # out of stock). The first 40 sampled pages were all out of stock
+    # (legacy 9th/10th-gen parts — the sitemap lists oldest first); the
+    # 1,200/day budget reaches current stock in about 4 days. robots.txt
+    # is the standard Shopify template; /products/ is allowed. Plain
+    # requests work — an earlier 403 report did not reproduce. HTML
+    # category pages 404 (no top-level collections), so the listing
+    # method cannot work either.
 
   microless:
     require_stock: true
@@ -381,10 +410,37 @@ shops:
     # verified the same day). The PDF price list is retired. robots.txt
     # allows /collections/ and /products/ (Allow: /); the feed URL uses
     # only limit/page parameters, none of the disallowed sort/filter ones.
-    # Dynacore is deliberately NOT configured: its list is a Google Drive
-    # PDF whose /view URL serves viewer HTML (unstable hash, spurious
-    # "changed" editions) while the direct-download URL is robots-
-    # disallowed. Revisit when it hosts the list on its own site.
+    # Dynacore (below) is a second Singapore Shopify shop, added
+    # 2026-12-08 now that its price list lives on its own storefront
+    # instead of a Google Drive PDF (see its entry).
+
+  dynacore:
+    require_stock: true
+    name: Dynacore
+    region: sg
+    currency: SGD
+    home: https://dynacoretech.com
+    runner: home
+    method: shopify
+    max_pages: 2   # 250 products per feed page; collections are small (verified
+                   # 2026-12-08: gpu 10, cpu 21, ram 14, ssd 87, mb 168, psu 155;
+                   # dry-run: 455 listings, 360 recognised, 0 problems)
+    categories:
+      gpu: gpu
+      cpu: cpu
+      ram: ram
+      ssd: ssd
+      mb: motherboard
+      psu: psu
+    # Added 2026-12-08: the old Google Drive PDF price list is gone — the
+    # shop is a Shopify store and its public products.json feed returns
+    # every product with variant prices and stock (verified live 2026-12-08
+    # from this VM: /collections.json lists gpu/cpu/ram/ssd/motherboard/psu;
+    # gpu feed page 1: ASUS DUAL RTX 5060 Ti $959 available). Reuses
+    # run_shopify (Vii PC). robots.txt is the standard Shopify template;
+    # collections are allowed. Bundle-titled products (motherboard + CPU
+    # combos) are not recognised as either part by models.recognize, so
+    # their prices never land on a bare part.
 
   pcthemes:
     require_stock: true
@@ -569,6 +625,37 @@ shops:
     # gate, so a few priced cards are missed. Runner is home by Jolly's
     # no-spend decision (Actions minutes exhausted, Nov 2026).
 
+  overclockers:
+    require_stock: true
+    name: Overclockers UK
+    region: uk
+    currency: GBP
+    home: https://www.overclockers.co.uk
+    runner: home
+    method: listing
+    page_param: page
+    max_pages: 15
+    categories:
+      gpu: https://www.overclockers.co.uk/pc-components/graphics-cards
+      cpu: https://www.overclockers.co.uk/pc-components/processors
+      ram: https://www.overclockers.co.uk/pc-components/ram-computer-memory
+      ssd: https://www.overclockers.co.uk/pc-components/computer-storage/ssd-solid-state-drives
+      mb: https://www.overclockers.co.uk/pc-components/motherboards
+      psu: https://www.overclockers.co.uk/pc-components/pc-power-supplies
+    # Added 2026-12-08: first UK shop (new region uk, new currency GBP).
+    # All six category URLs verified live 2026-12-08 from this VM (dry-run:
+    # 809 listings, 574 recognised, 50 requests, 0 problems; GPU page 1:
+    # 20 listings, e.g. PowerColor Radeon AI PRO R9700 £1,799.99 in stock;
+    # ?page=2 serves different products). robots.txt allows category pages
+    # (only account/checkout/search disallowed). The listing reader finds
+    # the products in the page's embedded JSON-LD data — there are no
+    # visible price tiles.
+    # FX: GBP was added to fx.py and config.py with this change; the first
+    # GBP quote lands in data/fx.json when the FX job next runs, and the
+    # bundle carries it to pc-graph. After merge, spot-check that the live
+    # site shows Overclockers UK prices (a new region label may be needed
+    # in pc-graph's web code).
+
   # ---- shops from the first PC Graph (Feb - Jul 2026). Their old prices stay on the charts.
   potakait:
     name: PotakaIT
@@ -582,7 +669,20 @@ shops:
     region: in
     currency: INR
     home: https://www.primeabgb.com
-    method: archive
+    runner: home
+    method: woocommerce                 # WooCommerce Store API
+    max_pages: 60                       # 5,987 products, 100 per page (verified 2026-12-08;
+                                        # dry-run: 4,344 products in the feed after the skip,
+                                        # 2,279 recognised, 60 requests, 0 problems)
+    skip_categories: [gaming desktop, pre-built, mini pc, laptop, tablet, nuc, ai supercomputer, monitor, mouse, keyboard, headset, nas, server]
+    # Re-activated 2026-12-08 (was archive-only, holding Feb–Jul 2026
+    # prices from the first PC Graph). WooCommerce shop; the public Store
+    # API returns every product with prices and stock (verified live
+    # 2026-12-08). Whole systems are skipped: a desktop title would
+    # otherwise mis-recognise as a GPU (verified: an Alienware desktop
+    # guesses gpu and matches rtx-5070-32gb). robots.txt allows / for
+    # User-agent * (only AI-training crawlers, wp-admin and cart paths
+    # are disallowed).
 
   onlyssd:
     name: OnlySSD

@@ -1,0 +1,33 @@
+<!-- Synthetic fixture modeled on the Overclockers UK graphics-cards category
+     page observed in the 2026-12-08 probe. Source URL:
+     https://www.overclockers.co.uk/pc-components/graphics-cards
+     Representative excerpt only, not a full real page. Demandware: the page
+     has no visible price tiles — the products live in a JSON-LD ItemList,
+     which the listing reader reads via extract_embedded. The first two
+     products are real page-1 listings; the third keeps its real title and
+     price but its availability is synthetic OutOfStock (the live page had
+     20/20 in stock on 2026-12-08), to prove the stock flag is read. -->
+<html><head>
+<script type="application/ld+json">
+{"@context": "https://schema.org/", "@type": "ItemList", "itemListElement": [
+{"@type": "ListItem", "position": 1, "item": {"@type": "Product",
+"name": "MSI GeForce RTX 5080 Ventus 3X OC Black 16GB GDDR7 PCI-Express Graphics Card",
+"url": "https://www.overclockers.co.uk/msi-geforce-rtx-5080-ventus-3x-oc-black-16gb-gddr7-pci-express-graphics-card/GRA-MSI-09550.html",
+"offers": {"@type": "Offer", "priceCurrency": "GBP", "price": 1729.99,
+"availability": "https://schema.org/InStock"}}},
+{"@type": "ListItem", "position": 2, "item": {"@type": "Product",
+"name": "Zotac GeForce RTX 5080 AMP Extreme Infinity 16GB GDDR7 PCI-Express Graphics Card",
+"url": "https://www.overclockers.co.uk/zotac-geforce-rtx-5080-amp-extreme-infinity-16gb-gddr7-pci-express-graphics-card/GRA-ZTC-04050.html",
+"offers": {"@type": "Offer", "priceCurrency": "GBP", "price": 1799.99,
+"availability": "https://schema.org/InStock"}}},
+{"@type": "ListItem", "position": 3, "item": {"@type": "Product",
+"name": "PowerColor Radeon AI PRO R9700 32GB GDDR6 PCI-Express Graphics Card",
+"url": "https://www.overclockers.co.uk/powercolor-radeon-ai-pro-r9700-32gb-gddr6-pci-express-graphics-card/GRA-PWC-01234.html",
+"offers": {"@type": "Offer", "priceCurrency": "GBP", "price": 1799.99,
+"availability": "https://schema.org/OutOfStock"}}}
+]}
+</script>
+</head><body>
+<h1>Graphics Cards for Every Gamer</h1>
+<p>Browse our range of graphics cards.</p>
+</body></html>

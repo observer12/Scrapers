@@ -1,4 +1,4 @@
-"""Refresh daily BDT, INR, AED, SGD, MYR and THB rates per USD from the public Currency API snapshots."""
+"""Refresh daily BDT, INR, AED, SGD, MYR, THB and GBP rates per USD from the public Currency API snapshots."""
 
 from __future__ import annotations
 
@@ -24,8 +24,9 @@ def snapshot(body: dict, day: str, today: date) -> tuple[str, dict[str, float]]:
     if parsed.isoformat() != published or parsed > today or (day != "latest" and day != published):
         raise ValueError("unexpected exchange-rate date")
     # BDT/INR are the original two; AED/SGD/MYR/THB are the regional shops
-    # from issue #21 (UAE, Singapore, Malaysia, Thailand).
-    rates = {quote: body["usd"][quote.lower()] for quote in ("BDT", "INR", "AED", "SGD", "MYR", "THB")}
+    # from issue #21 (UAE, Singapore, Malaysia, Thailand); GBP is the UK
+    # shop (Overclockers UK, Dec 2026).
+    rates = {quote: body["usd"][quote.lower()] for quote in ("BDT", "INR", "AED", "SGD", "MYR", "THB", "GBP")}
     if not all(type(rate) in (int, float) and math.isfinite(rate) and rate > 0 for rate in rates.values()):
         raise ValueError("invalid exchange rates")
     return published, rates

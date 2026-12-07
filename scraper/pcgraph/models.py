@@ -95,7 +95,10 @@ _NV = re.compile(r"(?<![a-z0-9])(rtx|gtx|gt)\s?-?\s?(\d{3,4})\s?(ti)?\s?(super)?
 _NV_PRO = re.compile(r"(?<![a-z0-9])rtx\s?-?\s?(?:pro\s)?a\s?(\d{3,4})(?![0-9])")
 _AMD = re.compile(r"(?<![a-z0-9])rx\s?-?\s?(\d{3,4})\s?(xtx|xt|gre)?(?![a-z0-9])")
 _ARC = re.compile(r"(?<![a-z0-9])arc\s?-?\s?([ab])\s?(\d{3})(?![0-9])")
-_VRAM = re.compile(r"(?<![a-z0-9.])(\d{1,2})\s?(?:gb|g)(?![a-z0-9])")
+# VRAM size, e.g. "16GB" or "16G". The lookbehind also accepts a leading
+# "o": ASUS writes its overclocked cards "O8G"/"O16G"/"O32G" (OC + size),
+# and without it "RTX5060Ti O8G" reads as no VRAM at all.
+_VRAM = re.compile(r"(?:(?<![a-z0-9.])|(?<=o))(\d{1,2})\s?(?:gb|g)(?![a-z0-9])")
 
 
 def _gpu_chip(t: str) -> tuple[str, str, float] | None:

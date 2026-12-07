@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic fixture modeled on the EliteHubs products sitemap observed in
+     the 2026-12-08 probe (sitemap_products_1.xml, 1,001 product URLs).
+     Representative excerpt: two parts and one accessory (a mouse), which the
+     part check must filter out. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://elitehubs.com/products/inno3d-geforce-rtx-2060-twin-x2-graphic-card</loc></url>
+  <url><loc>https://elitehubs.com/products/amd-ryzen-7-7800x3d-processor</loc></url>
+  <url><loc>https://elitehubs.com/products/logitech-g502-hero-gaming-mouse</loc></url>
+</urlset>

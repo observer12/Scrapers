@@ -165,6 +165,8 @@ def test_robots_wildcards():
 
 @pytest.mark.parametrize("title,category,key", [
     ("MSI GeForce RTX 5060 Ti 16G SHADOW 2X OC PLUS 16GB GDDR7 Graphics Card #G506T-16S2CP", None, "rtx-5060-ti-16gb"),
+    ("ASUS DUAL RTX5060Ti O8G TWIN FAN OC GDDR7 Graphics Card", "gpu", "rtx-5060-ti-8gb"),   # ASUS OC suffix: O8G is 8GB
+    ("ASUS GEFORCE TUF GAMING RTX5090 O32G TRIPLE FAN OC GDDR7", "gpu", "rtx-5090-32gb"),    # O32G is 32GB
     ("PNY GeForce RTX 5060 8GB Dual Fan GDDR7 Graphics Card", None, "rtx-5060-8gb"),
     ("ZOTAC GAMING GeForce RTX 5060 SOLO Graphics Card", "gpu", "rtx-5060-8gb"),             # memory not written
     ("XFX Swift AMD Radeon RX 9070XT Triple Fan Gaming Edition 16GB GDDR6 Graphics Card", None, "rx-9070-xt-16gb"),
