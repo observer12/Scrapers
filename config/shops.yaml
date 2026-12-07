@@ -569,6 +569,37 @@ shops:
     # gate, so a few priced cards are missed. Runner is home by Jolly's
     # no-spend decision (Actions minutes exhausted, Nov 2026).
 
+  ldlc:
+    require_stock: true
+    name: LDLC
+    region: eu
+    currency: EUR
+    home: https://www.ldlc.com/
+    runner: home
+    method: listing
+    max_pages: 1   # pagination is path-based (/c4684/page2/), which the listing
+                   # reader does not support (it only appends ?page=N, and LDLC's
+                   # ?page=2 fetch failed twice from this VM, HTTP 000); page 1
+                   # only, ~48/category. A category is never marked "complete" —
+                   # expected, not an error.
+    categories:
+      gpu: https://www.ldlc.com/informatique/pieces-informatique/carte-graphique-interne/c4684/
+      cpu: https://www.ldlc.com/informatique/pieces-informatique/processeur/c4300/
+      mb: https://www.ldlc.com/informatique/pieces-informatique/carte-mere/c4293/
+      psu: https://www.ldlc.com/informatique/pieces-informatique/alimentation-pc/c4289/
+    # Added 2026-12-08 (first Europe shop). All 4 category URLs verified live
+    # 2026-12-08 from this VM: 200, each carrying a JSON-LD ItemList with
+    # 48 priced products (gpu 48, cpu 48, mb 48, psu 48; availability in the
+    # JSON-LD on the GPU page: InStock 30, BackOrder 14, OutOfStock 4).
+    # Prices come from the JSON-LD fallback (extract_embedded): the visible
+    # prices ("649€94", "€ 1.235,00") are NOT parsed by the reader — the
+    # shared PRICE_TEXT has no € and cannot read the European number format —
+    # so the visible path yields no listings and the fallback runs.
+    # ram/ssd are NOT included: their pages carry no JSON-LD prices, so they
+    # would yield nothing until the reader learns € prices (see the PR body).
+    # robots.txt is empty (HTTP 200) — everything allowed. Runner is home:
+    # LDLC's ?page=2 fetch failed from this VM and home costs zero Actions minutes.
+
   # ---- shops from the first PC Graph (Feb - Jul 2026). Their old prices stay on the charts.
   potakait:
     name: PotakaIT
