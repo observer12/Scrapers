@@ -210,11 +210,20 @@ shops:
       ssd: https://www.computervillage.com.bd/ssd
       mb: https://www.computervillage.com.bd/motherboard
       psu: https://www.computervillage.com.bd/power-supply
+      mac:
+        - https://www.computervillage.com.bd/macbook-air
+        - https://www.computervillage.com.bd/macbook-pro
+        - https://www.computervillage.com.bd/imac
+        - https://www.computervillage.com.bd/mac-mini
+        - https://www.computervillage.com.bd/mac-studio
     # Added 2026-12-08. Verified live from the VM: the www host answers plain
     # requests (the bare domain shows a Cloudflare challenge instead); there
     # is no robots.txt (404), so nothing is disallowed. Page 1 yields
     # 18/31/28/7/28/25 priced listings. Needs the same parse.py fix as
-    # UltraTech (Journal "#" buttons).
+    # UltraTech (Journal "#" buttons). Mac categories added 2026-12-08: all
+    # five answer 200 with product cards; listing titles name RAM/storage
+    # and cards carry the price (e.g. MacBook Pro M3 14" 8GB/1TB 233,000tk),
+    # so no detail_categories read is needed.
 
   # NOT added 2026-12-08 (same review round): Universal Computer
   # (universal.com.bd) and Creatus Computer (creatus.com.bd). Both are live
