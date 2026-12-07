@@ -164,7 +164,16 @@ def extract_listings(html: str, page_url: str, currency_hint: str | None = None,
     names: dict[str, str] = {}
     anchors: dict[str, Tag] = {}
     for a in soup.find_all("a", href=True):
-        href = urljoin(page_url, a["href"]).split("#", 1)[0]
+        raw = (a["href"] or "").strip()
+        if not raw or raw.startswith("#"):
+            continue  # same-page button, not a link: it would resolve to this
+            # page itself. Journal-theme shops (UltraTech, Computer Village)
+            # put Quickview / Add to Cart / Compare buttons with href="#"
+            # inside every product card; their long text ("Compare this
+            # Product") used to name this page as a product, which made the
+            # climb below stop at the card's image div (two "products"
+            # inside) before ever reaching the price.
+        href = urljoin(page_url, raw).split("#", 1)[0]
         if not href.startswith("http") or not _same_site(href, page_url):
             continue
         name = _clean(a.get_text(" ")) or _clean(a.get("title", ""))
