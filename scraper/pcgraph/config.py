@@ -10,7 +10,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 CATEGORIES = ("gpu", "cpu", "ram", "ssd", "mb", "psu", "mac")
 METHODS = ("listing", "sitemap", "search", "woocommerce", "saleecom", "shared", "archive", "products", "shopify", "pricelist")   # shared = feed_of   # archive = old prices only, never read
-REGIONS = ("bd", "in", "ae", "sg", "my", "th", "intl", "used")   # used = second-hand shops in Bangladesh; ae/sg/my/th are the regional shops from issue #21
+REGIONS = ("bd", "in", "ae", "sg", "my", "th", "eu", "intl", "used")   # used = second-hand shops in Bangladesh; ae/sg/my/th are the regional shops from issue #21; eu = Europe shops
 
 
 class ConfigError(Exception):
@@ -27,8 +27,8 @@ def load(root: Path = ROOT) -> tuple[dict, dict[str, dict]]:
             problems.append(f"shop '{shop_id}': method must be one of {', '.join(METHODS)}")
         if shop.get("region") not in REGIONS:
             problems.append(f"shop '{shop_id}': region must be one of {', '.join(REGIONS)}")
-        if shop.get("currency") not in ("BDT", "INR", "USD", "AED", "SGD", "MYR", "THB"):
-            problems.append(f"shop '{shop_id}': currency must be BDT, INR, USD, AED, SGD, MYR or THB")
+        if shop.get("currency") not in ("BDT", "INR", "USD", "AED", "SGD", "MYR", "THB", "EUR"):
+            problems.append(f"shop '{shop_id}': currency must be BDT, INR, USD, AED, SGD, MYR, THB or EUR")
         if shop.get("method") == "archive":
             pass
         elif shop.get("method") == "search" and "{query}" not in str(shop.get("search_url", "")):
