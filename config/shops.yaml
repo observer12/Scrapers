@@ -387,7 +387,9 @@ shops:
     # disallowed. Revisit when it hosts the list on its own site.
 
   pcthemes:
-    require_stock: true
+    # Cards mark Sold Out or Pre-Order and leave available cards unlabelled.
+    require_stock: false          # listing cards: lenient
+    require_product_stock: true   # product pages: only an explicit in-stock signal counts
     name: PC Themes
     region: sg
     currency: SGD
@@ -510,7 +512,9 @@ shops:
     # branch URLs.
 
   banana:
-    require_stock: true
+    # Cards label Out of stock and leave available cards unlabelled.
+    require_stock: false          # listing cards: lenient
+    require_product_stock: true   # product pages: only an explicit in-stock signal counts
     name: Banana IT
     region: th
     currency: THB
@@ -540,7 +544,9 @@ shops:
     # decision (Actions minutes exhausted, Nov 2026).
 
   gist:
-    require_stock: true
+    # Cards show the out-of-stock pill for unavailable stock only.
+    require_stock: false          # listing cards: lenient
+    require_product_stock: true   # product pages: only an explicit in-stock signal counts
     name: GIST Store
     region: th
     currency: THB

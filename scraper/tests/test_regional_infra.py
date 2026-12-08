@@ -11,7 +11,7 @@ import pytest
 
 from pcgraph import config
 from pcgraph.http import Blocked, FetchError
-from pcgraph.parse import parse_price_text
+from pcgraph.parse import extract_listings, parse_price_text
 from pcgraph.run import to_bdt
 from pcgraph.sources import run_shop
 from pcgraph.store import Store
@@ -238,3 +238,98 @@ def test_cached_quote_does_not_create_a_new_daily_point():
     new = Item("Ryzen", "", 17900.0, True, observed_at="2026-11-25T00:01:00+06:00")
     record_shop_days(days, "2026-11-24", "vedant", [old, new])
     assert days == {"2026-11-23": {"vedant": 18000.0}, "2026-11-25": {"vedant": 17900.0}}
+
+def test_strict_stock_requires_positive_evidence_on_visible_cards():
+    url = "https://example.com/catalogue"
+    card = '<article><a href="/product">Test graphics card model</a><span>AED 300</span><span>{status}</span></article>'
+    for status, available in [("", False), ("Available on request", False),
+                              ("Out of stock", False), ("Not in stock", False), ("In stock", True)]:
+        rows = extract_listings(card.format(status=status), url, "AED", require_stock=True)
+        assert len(rows) == 1
+        assert rows[0].in_stock is available
+    assert extract_listings(card.format(status=""), url, "AED")[0].in_stock
+
+
+PRODUCT_WITHOUT_AVAILABILITY = ('<html><head></head><body><h1>Test graphics card model</h1>'
+                                '<span>THB 12,900</span></body></html>')
+
+
+def test_product_page_without_availability_is_not_in_stock_when_product_stock_is_strict():
+    from types import SimpleNamespace
+    from pcgraph.sources import ShopResult, read_details
+
+    url = "https://example.test/product/gpu"
+    listing = [SimpleNamespace(name="Test graphics card model", url=url, price=12900.0, in_stock=True)]
+    strict = {"currency": "THB", "require_stock": False, "require_product_stock": True}
+    result = ShopResult("banana")
+    read_details(strict, FakeFetcher({url: PRODUCT_WITHOUT_AVAILABILITY}), result, listing, "gpu")
+    assert len(result.items) == 1 and result.items[0].in_stock is False
+
+    # Shops without require_product_stock keep the old fallback to require_stock (lenient here).
+    lenient = {"currency": "THB", "require_stock": False}
+    result = ShopResult("other")
+    read_details(lenient, FakeFetcher({url: PRODUCT_WITHOUT_AVAILABILITY}), result, listing, "gpu")
+    assert len(result.items) == 1 and result.items[0].in_stock is True
+
+
+def test_card_without_stock_label_stays_in_stock_for_lenient_card_shops():
+    url = "https://example.com/catalogue"
+    card = '<article><a href="/product">Test graphics card model</a><span>THB 12,900</span></article>'
+    rows = extract_listings(card, url, "THB", require_stock=False)
+    assert len(rows) == 1 and rows[0].in_stock is True
+
+
+def test_pcthemes_banana_gist_read_product_pages_strictly_and_cards_leniently():
+    from pcgraph import config
+
+    root = Path(__file__).resolve().parents[2]
+    _, shops = config.load(root)
+    for shop_id in ("pcthemes", "banana", "gist"):
+        assert shops[shop_id]["require_stock"] is False
+        assert shops[shop_id]["require_product_stock"] is True
+
+
+# Real product pages saved on 2026-12-02 from the live shops (PC Themes, GIST) by a CI fetch run.
+# Each carries its own availability in JSON-LD, so the strict product-page check decides them.
+@pytest.mark.parametrize("name,currency,in_stock", [
+    ("pcthemes_product_in.html", "SGD", True),
+    ("pcthemes_product_oos.html", "SGD", False),
+    ("gist_product_in.html", "THB", True),
+    ("gist_product_oos.html", "THB", False),
+])
+def test_real_product_pages_match_their_stock_under_strict_product_check(name, currency, in_stock):
+    from pcgraph.parse import extract_product_page
+
+    html = (Path(__file__).parent / "fixtures" / "regional" / name).read_text(encoding="utf-8")
+    assert extract_product_page(html, currency, require_stock=True).in_stock is in_stock
+
+
+def _embedded_product_page(availability: str | None, button: str) -> str:
+    import json as _json
+    product = {"@type": "Product", "name": "Test graphics card model 8GB", "url": "/product/gpu-1",
+               "price": 1500, "buttonState": button}
+    if availability is not None:
+        product["availability"] = availability
+    return ('<html><body><script type="application/json">'
+            + _json.dumps({"products": [product]}) + '</script></body></html>')
+
+
+def test_strict_embedded_out_of_stock_beats_a_buy_button():
+    from pcgraph.parse import extract_listings
+
+    url = "https://example.test/catalogue"
+    page = _embedded_product_page("https://schema.org/OutOfStock", "BUY_NOW")
+    strict = extract_listings(page, url, "THB", require_stock=True)
+    assert len(strict) == 1 and strict[0].in_stock is False
+    # Non-strict shops keep the button as the signal.
+    lenient = extract_listings(page, url, "THB", require_stock=False)
+    assert len(lenient) == 1 and lenient[0].in_stock is True
+
+
+def test_strict_embedded_explicit_in_stock_with_buy_button_is_in_stock():
+    from pcgraph.parse import extract_listings
+
+    url = "https://example.test/catalogue"
+    page = _embedded_product_page("https://schema.org/InStock", "BUY_NOW")
+    rows = extract_listings(page, url, "THB", require_stock=True)
+    assert len(rows) == 1 and rows[0].in_stock is True
