@@ -3,12 +3,11 @@
 Vii PC is a Shopify shop: its public products.json feed returns every
 product with variant prices and stock, so the tracker reads real prices
 (method: shopify). PC Themes is a second Singapore shop (Sim Lim Square)
-read with the generic listing reader. Dynacore is deliberately NOT wired
-in (see the snippet): its current list is a Google Drive PDF whose /view
-URL serves tokenised viewer HTML, not the PDF bytes, and the
-direct-download form is robots-disallowed. These tests pin the viipc /
-pcthemes config and reader behaviour, and the robots evidence behind the
-dynacore exclusion.
+read with the generic listing reader. Dynacore was deliberately not wired
+in while its only list was a Google Drive PDF; since 2026-12-16 it is
+read through its Shopify products.json feed instead (browser engine: plain
+requests get 403). These tests pin the viipc / pcthemes / dynacore config
+and reader behaviour.
 """
 
 import json
@@ -37,7 +36,7 @@ def _singapore_shops() -> dict:
     """Shop blocks for Singapore: the merge snippet while it exists, else the
     merged config/shops.yaml (so these tests still pass after the coordinator
     merges the snippet and deletes it). Only the Singapore region is returned
-    either way, so the dynacore-exclusion assertion holds after the merge."""
+    either way."""
     if SNIPPET.exists():
         return yaml.safe_load(SNIPPET.read_text(encoding="utf-8")) or {}
     all_shops = (yaml.safe_load((ROOT / "config" / "shops.yaml").read_text(encoding="utf-8")) or {}).get("shops", {})
@@ -97,7 +96,8 @@ PCT_CATEGORIES = {"gpu": "https://www.pcthemes.com.sg/video-card-graphics-card",
 
 def test_singapore_configs_load(tmp_path):
     shops = _singapore_shops()
-    assert set(shops) == {"viipc", "pcthemes"}, f"expected viipc + pcthemes, got {sorted(shops)}"
+    assert set(shops) == {"viipc", "pcthemes", "dynacore"}, \
+        f"expected viipc + pcthemes + dynacore, got {sorted(shops)}"
     root = tmp_path
     (root / "config").mkdir()
     (root / "config" / "shops.yaml").write_text(
@@ -122,15 +122,19 @@ def test_singapore_configs_load(tmp_path):
     assert pct["categories"] == PCT_CATEGORIES
 
 
-def test_dynacore_is_excluded_but_documented():
+def test_dynacore_is_configured_via_its_shopify_feed():
+    """Dynacore joined 2026-12-16 through products.json (the old Google
+    Drive PDF list is not used); plain requests get 403, so the browser
+    engine is pinned here."""
     shops = _singapore_shops()
-    assert set(shops) == {"viipc", "pcthemes"}, f"expected viipc + pcthemes, got {sorted(shops)}"
-    text = (SNIPPET.read_text(encoding="utf-8") if SNIPPET.exists()
-            else (ROOT / "config" / "shops.yaml").read_text(encoding="utf-8"))
-    assert "dynacore" in text.lower()
-    if SNIPPET.exists():
-        assert DYNACORE_FILE_ID in text
-        assert "DO NOT MERGE" in text  # the gap and its reasons stay in the snippet
+    dynacore = shops["dynacore"]
+    assert (dynacore["method"], dynacore["region"], dynacore["currency"],
+            dynacore["runner"], dynacore["engine"]) == \
+        ("shopify", "sg", "SGD", "github", "browser")
+    assert dynacore["home"] == "https://dynacoretech.com"
+    assert dynacore["categories"] == {"gpu": "gpu", "cpu": "cpu", "ram": "ram",
+                                      "ssd": "ssd", "mb": "motherboard", "psu": "psu"}
+    assert dynacore["require_stock"] is True
 
 
 # ------------------------------------------------------------------ viipc shopify feed
@@ -180,16 +184,23 @@ def test_viipc_shopify_feed_parses_price_and_stock(tmp_path):
     assert res.complete == {"gpu", "cpu", "ram", "ssd", "mb", "psu"}
 
     by_title = {it.title: it for it in res.items}
-    assert len(res.items) == 252  # gpu: 250 from page 1 + 1 from page 2; ssd: samsung; no-variant skipped
+    # gpu: 250 from page 1 + 1 from page 2; ssd: the Samsung's three capacity
+    # variants are three models; the no-variant product is skipped
+    assert len(res.items) == 254
     prime_item = by_title["ASUS PRIME GeForce RTX 5070 Ti 16GB GDDR7 OC Edition / Non OC Graphics Card"]
     assert prime_item.price == 2099.00 and prime_item.in_stock is True  # cheapest IN-STOCK variant
     assert prime_item.model is not None and prime_item.model.key == "rtx-5070-ti-16gb"
     # the ™ in the handle is percent-encoded in the product URL
     assert prime_item.url == (f"{VIIPC}/products/asus-prime-geforce-rtx%E2%84%A2-5070-ti-16gb-"
                               "gddr7-oc-edition-graphics-card")
-    samsung_item = by_title["Samsung 990 Pro Gen4 NVMe 1TB / 2TB / 4TB"]
-    assert samsung_item.price == 749.00 and samsung_item.in_stock is True  # 1TB is out, 2TB is in
-    assert samsung_item.model is not None and samsung_item.model.key == "samsung-990-pro-1tb"
+    # Each capacity variant is priced as its own model: the in-stock 2TB
+    # variant must not become a 1TB price (the pre-2026-12-16 behaviour).
+    samsung_2tb = by_title["Samsung 990 Pro Gen4 NVMe 1TB / 2TB / 4TB (2TB)"]
+    assert samsung_2tb.price == 749.00 and samsung_2tb.in_stock is True
+    assert samsung_2tb.model is not None and samsung_2tb.model.key == "samsung-990-pro-2tb"
+    samsung_1tb = by_title["Samsung 990 Pro Gen4 NVMe 1TB / 2TB / 4TB (1TB)"]
+    assert samsung_1tb.price == 349.00 and samsung_1tb.in_stock is False
+    assert samsung_1tb.model is not None and samsung_1tb.model.key == "samsung-990-pro-1tb"
     assert "Mystery Part With No Variants" not in by_title
 
 

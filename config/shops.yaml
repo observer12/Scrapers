@@ -13,7 +13,10 @@
 #   archive  - not read any more; only its old prices (Feb-Jul 2026, from the first PC Graph) are shown
 #   products - read a fixed list of product URLs (config: product_urls)
 #   pricelist - track a dated merchant price list (image/PDF) by edition hash; no prices are parsed
-#   shopify  - read a Shopify shop's public products.json feed, one collection per category (Vii PC, Arab Gamers)
+#   shopify  - read a Shopify shop's public products.json feed, one collection per category
+#              (Vii PC, Arab Gamers, Dynacore, Anigma); a category may instead be
+#              {handle, product_types} to read one tracked type out of a mixed
+#              collection (Brightstar)
 #
 # Optional per shop:  engine: browser  -> connect the way Chrome does (free curl_cffi
 # library). Use it for shops that answer "403 Forbidden" to the normal engine.
@@ -356,6 +359,34 @@ shops:
     # are allowed. Runner is home by Jolly's no-spend decision (Actions
     # minutes exhausted, Nov 2026), even though the shop answers this VM.
 
+  anigma:
+    require_stock: true
+    name: Anigma
+    region: ae
+    currency: AED
+    home: https://www.anigma.com
+    runner: github
+    method: shopify
+    max_pages: 2   # 250 products per feed page; collections are small (verified
+                   # 2026-12-16: gpu 92, cpu 51, ram 50, ssd 28, mb 75, psu 32)
+    categories:
+      gpu: gpu
+      cpu: cpus
+      ram: rams
+      ssd: solid-state-drive
+      mb: motherboards
+      psu: power-supply
+    # Added 2026-12-16 (four-shops-per-country fast batch). Abu Dhabi Shopify
+    # shop; verified live 2026-12-16: robots.txt allows /collections/ (the
+    # crawl-delay groups are for named SEO bots, not *), each feed returns
+    # real AED variant prices + availability (in stock: gpu 92, cpu 50,
+    # ram 47, ssd 27, mb 71, psu 29; recognised 292 listings). A product
+    # page check confirmed AED pricing (RTX 5060 Ti Eagle Max AED 2,719, the
+    # feed price); the "0 left" seen in page text is a CSS class (left-0),
+    # not stock. The one bundle in the GPU feed (ASUS 20 Edition, AED
+    # 66,389) is rejected by recognize(). No Macs: the laptops collection
+    # (66 products) holds no MacBook/iMac/Mac mini/Mac Studio.
+
   viipc:
     require_stock: true
     name: Vii PC
@@ -381,10 +412,9 @@ shops:
     # verified the same day). The PDF price list is retired. robots.txt
     # allows /collections/ and /products/ (Allow: /); the feed URL uses
     # only limit/page parameters, none of the disallowed sort/filter ones.
-    # Dynacore is deliberately NOT configured: its list is a Google Drive
-    # PDF whose /view URL serves viewer HTML (unstable hash, spurious
-    # "changed" editions) while the direct-download URL is robots-
-    # disallowed. Revisit when it hosts the list on its own site.
+    # Dynacore was deliberately NOT configured while its only list was a
+    # Google Drive PDF; it is configured below since 2026-12-16, when its
+    # Shopify products.json feed was verified instead.
 
   pcthemes:
     require_stock: true
@@ -418,6 +448,35 @@ shops:
     # (same bot-verification page as the category pages); verify it on the
     # home runner before the first live run.
 
+  dynacore:
+    require_stock: true
+    name: Dynacore
+    region: sg
+    currency: SGD
+    home: https://dynacoretech.com
+    runner: github
+    engine: browser   # plain requests get 403 (verified 2026-12-16, robots.txt
+                      # included); the browser engine is answered normally
+    method: shopify
+    max_pages: 2   # 250 products per feed page (verified 2026-12-16: gpu 10,
+                   # cpu 21, ram 13, ssd 84, mb 168, psu 155)
+    categories:
+      gpu: gpu
+      cpu: cpu
+      ram: ram
+      ssd: ssd
+      mb: motherboard
+      psu: psu
+    # Added 2026-12-16 (four-shops-per-country fast batch), superseding the
+    # old PDF-price-list exclusion under viipc: Dynacore (Sim Lim Square) is
+    # a Shopify shop and its products.json feeds were verified live that day
+    # through the browser engine (in stock: gpu 10, cpu 14, ram 12, ssd 53,
+    # mb 136, psu 88; recognised 258 in-stock listings; product page $959.00 matches
+    # the feed). robots.txt * group allows /collections/; the ?page=/?limit=
+    # disallows sit in the adsbot-google group. Motherboard+CPU bundles
+    # (product_type "MB BUNDLE") and portable/external SSDs are rejected by
+    # recognize(). No Mac collection, and no Macs in the laptop collection.
+
   allit:
     product_parser: allit
     name: ALL IT Hypermarket
@@ -438,6 +497,38 @@ shops:
     detail_categories: [gpu, cpu, ram, ssd, mb, psu]
     max_detail_pages: 60
     # Detail offers must identify their own variant, MYR price and stock.
+
+  brightstar:
+    require_stock: true
+    name: Brightstar Computer
+    region: my
+    currency: MYR
+    home: https://brightstarcomp.com
+    runner: github
+    method: shopify
+    max_pages: 3   # pc-components is 415 products (2 feed pages), storage 121;
+                   # the shared pc-components feed is fetched once per run
+    categories:
+      # No per-category collections: one mixed pc-components collection,
+      # read through product_type filters so only the tracked parts are
+      # taken (cases, coolers, fans and accessories in it are ignored).
+      gpu: {handle: pc-components, product_types: [Graphic Card]}
+      cpu: {handle: pc-components, product_types: [Processor]}
+      ram: {handle: pc-components, product_types: [Memory]}
+      ssd: {handle: storage, product_types: [Solid State Drive]}
+      mb: {handle: pc-components, product_types: [Motherboard]}
+      psu: {handle: pc-components, product_types: [Power Supply]}
+    # Added 2026-12-16 (four-shops-per-country fast batch). Malaysian
+    # Shopify shop; verified live 2026-12-16: robots.txt allows
+    # /collections/ and /products/, feeds return MYR variant prices with
+    # real per-variant availability (pc-components 415 products / 649
+    # variants, 107 unavailable; tracked types: gpu 18, cpu 11, ram 18,
+    # mb 72, psu 23, plus ssd 23 in storage; recognised 182 in-stock listings after
+    # variant-capacity expansion). Capacity often lives only in the variant
+    # name (RAM 8/16/32GB, SSD 1/2/4TB) — run_shopify prices each variant
+    # model separately. External/portable SSDs, enclosures and demo units
+    # are rejected by recognize(). No Macs: the laptop collection (151
+    # products) holds no MacBook/iMac/Mac mini/Mac Studio.
 
   idealtech:
     require_stock: true
