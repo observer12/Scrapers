@@ -39,7 +39,7 @@ STABLE_PRICE_DAYS = 7        # in stock at the same price for this long ...
 STABLE_RECHECK_DAYS = 2      # ... is read every other day (its last price still counts meanwhile)
 OUT_OF_STOCK_RECHECK = ((14, 3), (60, 10), (1e9, 30))   # out of stock < 14 days: every 3 days, etc.
 UNKNOWN_OUT_OF_STOCK_RECHECK = 10   # pages from before "o" was recorded
-PART_FILTER_VERSION = 3      # raise when slug_might_be_part changes, so sitemaps are filtered again
+PART_FILTER_VERSION = 4      # raise when slug_might_be_part changes, so sitemaps are filtered again
 
 
 @dataclass
@@ -358,7 +358,16 @@ def _part_urls(shop_id: str, shop: dict, fetcher: Fetcher, store: Store, result:
     except Exception as exc:
         result.errors.append(f"sitemap: {exc}")
         return cache.get("parts", [])
-    parts = sorted({u for u, _ in entries if slug_might_be_part(slug_text(u))})
+    if shop.get("sitemap_all_products"):
+        # SKU-only product URLs (GIST: /product/GV-N5080GAMING-OC-16GD,
+        # /product/BX8071514400F) carry no part word for the slug filter,
+        # so read every product page in rotation instead, the Ryans way.
+        # Part-looking SKUs first, so the first rotation days already
+        # yield prices instead of reading alphabetical non-parts.
+        parts = sorted({u for u, _ in entries if "/product/" in u},
+                       key=lambda u: (not slug_might_be_part(slug_text(u)), u))
+    else:
+        parts = sorted({u for u, _ in entries if slug_might_be_part(slug_text(u))})
     log(shop_id, f"sitemap: {len(entries)} URLs, {len(parts)} look like parts")
     if not parts:
         result.errors.append("sitemap had no part pages")

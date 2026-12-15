@@ -60,12 +60,13 @@ from dataclasses import replace
 
 from bs4 import BeautifulSoup
 
-from .parse import ProductPage, extract_product_page
+from .parse import ProductPage, _jsonld_product, _soup, extract_product_page
 
 __all__ = [
     "EXTRACTORS",
     "advice_online_only",
     "extract_advice_product_page",
+    "extract_gist_product_page",
     "extract_jib_product_page",
     "extract_product_page_for_shop",
     "jib_visible_price_is_na",
@@ -159,9 +160,43 @@ def extract_jib_product_page(html: str,
     return extract_product_page(html, currency_hint=currency_hint, require_stock=require_stock)
 
 
+# ------------------------------------------------------------------- GIST
+
+# GIST product pages for unconfirmed stock say the distributor has not yet
+# confirmed price/stock and ask the buyer to enquire. The generic reader
+# then picks the ฿5,000 free-shipping threshold as a visible price (seen
+# live 2026-12-15 on the RTX 5080 pages), so those pages yield no item.
+_GIST_UNCONFIRMED = ("รอยืนยันสต็อก", "ยังไม่มีราคา", "สอบถามราคา",
+                     "awaiting stock confirmation",
+                     "has not yet confirmed the latest price")
+
+
+def extract_gist_product_page(html: str,
+                              currency_hint: str | None = "THB",
+                              require_stock: bool = False) -> ProductPage | None:
+    """GIST product page, or None while price/stock are unconfirmed."""
+    text = BeautifulSoup(html, "lxml").get_text(" ").lower()
+    if any(phrase in text for phrase in _GIST_UNCONFIRMED):
+        return None
+    page = extract_product_page(html, currency_hint=currency_hint,
+                                require_stock=require_stock)
+    if page.source == "visible":
+        # The visible pick can be the 5,000 THB free-shipping threshold
+        # printed near the title (live: B760 board, JSON-LD 5,390 read as
+        # 5,000). Structured data is the real price when it exists; a
+        # visible-only 5,000 is the threshold, not a price.
+        ld_price = (_jsonld_product(_soup(html)) or {}).get("price")
+        if ld_price:
+            page = replace(page, price=float(ld_price), source="jsonld")
+        elif page.price == 5000:
+            return None
+    return page
+
+
 # ------------------------------------------------------------------- dispatch
 
-EXTRACTORS = {"jib": extract_jib_product_page, "advice": extract_advice_product_page}
+EXTRACTORS = {"jib": extract_jib_product_page, "advice": extract_advice_product_page,
+              "gist": extract_gist_product_page}
 
 
 def extract_product_page_for_shop(shop: dict, html: str, require_stock: bool = False) -> ProductPage | None:
@@ -180,6 +215,9 @@ def extract_product_page_for_shop(shop: dict, html: str, require_stock: bool = F
     if parser == "jib":
         return extract_jib_product_page(html, currency_hint=shop.get("currency"),
                                         require_stock=require_stock)
+    if parser == "gist":
+        return extract_gist_product_page(html, currency_hint=shop.get("currency"),
+                                         require_stock=require_stock)
     if parser in EXTRACTORS:
         return EXTRACTORS[parser](html, currency_hint=shop.get("currency"))
     return extract_product_page(html, currency_hint=shop.get("currency"), require_stock=require_stock)

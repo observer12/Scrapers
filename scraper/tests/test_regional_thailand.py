@@ -20,6 +20,7 @@ from pcgraph.parse import extract_product_page, parse_price_text, sitemap_locati
 from pcgraph.regional_thailand import (
     advice_online_only,
     extract_advice_product_page,
+    extract_gist_product_page,
     extract_jib_product_page,
     extract_product_page_for_shop,
     jib_visible_price_is_na,
@@ -98,31 +99,36 @@ def test_thailand_snippet_loads_as_both_shop_configs(tmp_path):
     # with the four verified seed URLs; Advice: sitemap discovery.
     assert shops["jib"]["method"] == "products"
     assert shops["jib"]["product_parser"] == "jib"
-    assert len(shops["jib"]["product_urls"]) == 4
+    assert shops["jib"]["engine"] == "browser"  # plain requests get 403
+    assert len(shops["jib"]["product_urls"]) == 8
     assert all(u.startswith("https://www.jib.co.th/web/product/readProduct/")
                for u in shops["jib"]["product_urls"])
     assert shops["advice"]["method"] == "sitemap"
     assert shops["advice"]["sitemap"] == "https://www.advice.co.th/sitemap.xml"
     assert shops["advice"]["product_parser"] == "advice"
     assert shops["advice"]["engine"] == "browser"
-    # Banana IT + GIST Store (added 2026-11-27): listing pages, all six
-    # categories, verified live the same day.
-    for shop_id in ("banana", "gist"):
-        assert shops[shop_id]["method"] == "listing"
-        assert shops[shop_id]["require_stock"] is True
-        assert shops[shop_id]["page_param"] == "page"
-        assert set(shops[shop_id]["categories"]) == {
-            "gpu", "cpu", "ram", "ssd", "mb", "psu"}
+    # Banana IT (added 2026-11-27): listing pages, all six categories.
+    assert shops["banana"]["method"] == "listing"
+    assert shops["banana"]["require_stock"] is True
+    assert shops["banana"]["page_param"] == "page"
+    assert set(shops["banana"]["categories"]) == {
+        "gpu", "cpu", "ram", "ssd", "mb", "psu"}
     assert shops["banana"]["categories"]["gpu"] == \
         "https://www.bnn.in.th/en/p/computer-hardware-diy/computer-hardware-diy-0/graphic-card-0"
     assert shops["banana"]["categories"]["psu"] == \
         "https://www.bnn.in.th/en/p/computer-hardware-diy/case-and-power-supply-0"
     assert shops["banana"]["max_pages"] == 8  # GPU pagination verified to page 8
-    assert shops["gist"]["categories"]["gpu"] == \
-        "https://store.gist.co.th/category/pc-gpu"
-    assert shops["gist"]["categories"]["ram"] == \
-        "https://store.gist.co.th/category/pc-dram"
-    assert shops["gist"]["max_pages"] == 2  # single page per category; page 2 is robots-blocked
+    # GIST Store: Ryans method from 2026-12-15 - product pages from the
+    # sitemap (listings cap at 48 links/category), SKU-only URLs read in
+    # rotation, unconfirmed-price pages dropped by its parser.
+    assert shops["gist"]["method"] == "sitemap"
+    assert shops["gist"]["sitemap"] == "https://store.gist.co.th/sitemap.xml"
+    assert shops["gist"]["pages_per_day"] == 1200
+    assert shops["gist"]["sitemap_all_products"] is True
+    assert shops["gist"]["product_parser"] == "gist"
+    assert shops["gist"]["require_stock"] is True
+    for key in ("categories", "page_param", "max_pages"):
+        assert key not in shops["gist"]
     # Branch offers are excluded by robots.txt: the exclusion is documented
     # in the snippet text, but no branch URL is ever configured as a fetch target.
     assert "branch-a999" in raw  # the exclusion note itself
@@ -295,6 +301,19 @@ def test_gist_listing_thai_out_of_stock_pill_and_price_on_request(tmp_path):
     assert not oos.in_stock  # สินค้าหมด pill on the card
     assert oos.model is not None and oos.model.key == "rtx-5070-12gb"
     assert not any("5090" in it.title for it in res.items)  # price on request: no item
+
+
+def test_gist_unconfirmed_price_page_yields_no_item():
+    """Live 2026-12-15: GIST RTX 5080 pages say stock/price are awaiting
+    distributor confirmation, and the generic reader reads the 5,000 THB
+    free-shipping threshold as the price. The GIST parser drops them."""
+    html = ("<html><head><title>GIGABYTE GeForce RTX 5080 GAMING OC 16GB</title>"
+            "</head><body><h1>GIGABYTE GeForce RTX 5080 GAMING OC 16GB</h1>"
+            "<p>รอยืนยันสต็อกและราคาล่าสุดจากผู้จัดจำหน่าย สอบถามราคา</p>"
+            "<p>ส่งฟรีเมื่อครบ ฿5,000</p></body></html>")
+    assert extract_gist_product_page(html) is None
+    shop = {"currency": "THB", "product_parser": "gist", "require_stock": True}
+    assert extract_product_page_for_shop(shop, html) is None
 
 
 # ------------------------------------------------------------------ dispatch / failure
