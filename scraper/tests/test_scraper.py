@@ -637,6 +637,7 @@ def test_used_titles_recognised_only_when_allowed():
      "macbook-air-13-m4-16gb-256gb"),
     ("Apple Mac mini M4 Chip 16GB RAM 256GB SSD", "mac-mini-m4-16gb-256gb"),
     ("Apple MacBook Pro 14 M4 Max 36GB/1TB", "macbook-pro-14-m4-max-36gb-1tb"),
+    ("APPLE MACBOOK AIR 15-INCH M3 8C10G/512GB/8GB MRYT3ZP/A", "macbook-air-15-m3-8gb-512gb"),  # ALL IT: storage first
     ('MacBook Pro 16" M4 Pro Chip 24/512GB Space Black (Display Unit)', None),   # a shop's demo unit
     ("Laptop Sleeve for MacBook Air 13 M4", None),
     ("MacBook Pro M5 Chip 14-inch", None),                                         # which configuration?

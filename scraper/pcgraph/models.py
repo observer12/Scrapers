@@ -872,6 +872,11 @@ def mac_parts(text: str) -> dict | None:
     if m and int(m.group(1)) in MAC_RAM and int(m.group(1)) <= max_ram:
         ram, storage = int(m.group(1)), _mac_storage(int(m.group(2)), m.group(3))
     if not (ram and storage):
+        # ALL IT writes storage first: "MACBOOK AIR 15-INCH M3 8C10G/512GB/8GB"
+        m = re.search(r"(?<![0-9])(\d{1,4})\s?(gb|tb)\s?/\s?(\d{1,3})\s?gb(?![0-9])", t)
+        if m and int(m.group(3)) in MAC_RAM and int(m.group(3)) <= max_ram:
+            ram, storage = int(m.group(3)), _mac_storage(int(m.group(1)), m.group(2))
+    if not (ram and storage):
         r = (re.search(r"(?<![0-9])(\d{1,3})\s?gb\s?(?:ram|unified|memory)", t) or
              re.search(r"(?:ram|memory)\s?:\s?(\d{1,3})\s?gb", t))
         st = (re.search(r"(?:storage|ssd)\s?:?\s?(\d{1,4})\s?(gb|tb)", t) or
