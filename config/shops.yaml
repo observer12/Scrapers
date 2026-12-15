@@ -8,7 +8,8 @@
 #   sitemap  - find part pages in the shop's sitemap, then read them. In-stock parts are
 #              re-checked daily, the rest in rotation (pages_per_day sets the daily limit)
 #   search   - search the shop for each model sold in Bangladesh (searches_per_day sets the limit)
-#   woocommerce / saleecom - read the shop's public product feed (every product at once)
+#   woocommerce / saleecom - read the shop's public product feed (every product at once;
+#              woocommerce_categories limits it to the tracked categories only)
 #   shared   - the second-hand half of another entry's feed (feed_of)
 #   archive  - not read any more; only its old prices (Feb-Jul 2026, from the first PC Graph) are shown
 #   products - read a fixed list of product URLs (config: product_urls)
@@ -356,6 +357,36 @@ shops:
     # are allowed. Runner is home by Jolly's no-spend decision (Actions
     # minutes exhausted, Nov 2026), even though the shop answers this VM.
 
+  gccgamingpc:
+    require_stock: true
+    name: GCC Gaming PC
+    region: ae
+    currency: AED
+    home: https://gccgamingpc.com/
+    runner: github
+    method: sitemap
+    # English product sitemap directly (the index also lists an Arabic
+    # duplicate set and /api/ is robots-disallowed, so HTML pages only).
+    sitemap: https://gccgamingpc.com/sitemap/en-products.xml
+    # Strict scope: every product slug ends with its category, so only
+    # these six suffixes are ever downloaded. Verified 2026-12-16 from
+    # this VM: robots 200 (Allow: /, /api/ disallowed), sitemap 913 URLs
+    # of which 232 tracked (gpu 82, cpu 20, ram 21, ssd 9, mb 51, psu 49;
+    # no Macs listed) and the rest cases/cooling/pre-builts/peripherals,
+    # which the suffix filter refuses before any page is read. One
+    # category page + one product page per category probed: all 200,
+    # JSON-LD Product offers carry AED price + InStock (e.g. MSI RTX
+    # 5070 Ti 6,549 AED; Xigmatek Fury GD 850W 475 AED). Page titles
+    # drop the brand on boards/PSUs; the slug keeps it (see
+    # _recognize_sitemap). GitHub-runner IP acceptance is unverified --
+    # the first live run settles it. ~200 pages/day at the 1.5s delay
+    # is roughly 6+ Actions minutes/day; lower pages_per_day if
+    # December minutes need protecting (cached prices count for 7 days).
+    sitemap_suffixes: ["-graphics-cards", "-processors", "-memory",
+                       "-storage", "-motherboards", "-power-supplies"]
+    pages_per_day: 200
+    max_minutes: 25
+
   viipc:
     require_stock: true
     name: Vii PC
@@ -582,11 +613,27 @@ shops:
     method: archive
 
   primeabgb:
+    require_stock: true
     name: PrimeABGB
     region: in
     currency: INR
     home: https://www.primeabgb.com
-    method: archive
+    runner: github
+    method: woocommerce
+    # Reactivated 2026-12-16 (was archive-only, Feb-Jul 2026 prices from
+    # the first PC Graph). Strict scope: the Store API is queried per
+    # tracked category only -- never the whole ~6,000-product feed.
+    # Verified 2026-12-16 from this VM: robots 200 (wp-json allowed),
+    # category counts gpu 634, cpu 165, ram 540, ssd 321, mb 555,
+    # psu 258 (28 feed pages/day at 100/page), sample rows in every
+    # category carry INR prices + is_in_stock and recognise; a portable
+    # SSD in the SSD category is refused by recognize(). No Macs: the
+    # only Apple-category product is AirPods, MacBook chargers are
+    # accessories. Category IDs are pinned here; if the shop rebuilds
+    # its categories the counts in status will show it. GitHub-runner
+    # IP acceptance is unverified -- the first live run settles it.
+    woocommerce_categories: {gpu: 151, cpu: 33, ram: 175, ssd: 217, mb: 362, psu: 427}
+    max_pages: 10   # per category; biggest (gpu 634) needs 7
 
   onlyssd:
     name: OnlySSD

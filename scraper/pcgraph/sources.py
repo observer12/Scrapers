@@ -229,42 +229,75 @@ def _text(html_text: str) -> str:
 
 
 def run_woocommerce(shop_id: str, shop: dict, fetcher: Fetcher, result: ShopResult) -> None:
-    """WooCommerce shops publish every product in their Store API, 100 per page."""
+    """WooCommerce shops publish products in their Store API, 100 per page.
+
+    With "woocommerce_categories" ({category: category_id}, e.g. PrimeABGB)
+    only those categories are ever requested -- the tracked six (+ Macs where
+    sold) and nothing else; max_pages then caps each category. Without it
+    the whole feed is read (the Bangladeshi new+used shops, which split
+    second-hand stock into a shared entry). Category mode is a new-stock
+    shop: used-evidence rows are dropped, the feed currency must match the
+    configured currency, and only the categories actually read in full are
+    marked complete.
+    """
     base = shop["home"].rstrip("/") + "/wp-json/wc/store/v1/products"
     skip = [w.lower() for w in shop.get("skip_categories", [])]
+    wanted = shop.get("woocommerce_categories") or {}
+    # (category hint or None, extra query params) per pass over the feed
+    passes = [(cat, {"category": cid}) for cat, cid in wanted.items()] or [(None, {})]
     count = 0
-    for page in range(1, int(shop.get("max_pages", 20)) + 1):
-        url = with_params(base, {"per_page": 100, "page": page})
-        try:
-            rows = json.loads(fetcher.get(url))
-        except FetchError as exc:
-            if exc.status == 400 and page > 1:     # past the last page
-                break
-            result.errors.append(f"page {page}: {exc}")
-            return
-        except Exception as exc:
-            result.errors.append(f"page {page}: {exc}")
-            return
-        result.pages_read += 1
-        for p in rows:
-            cats = [c.get("name", "") for c in p.get("categories", [])]
-            if any(w in c.lower() for c in cats for w in skip):
-                continue
-            prices = p.get("prices") or {}
+    seen_urls: set[str] = set()
+    for category, extra in passes:
+        finished = False
+        for page in range(1, int(shop.get("max_pages", 20)) + 1):
+            url = with_params(base, {"per_page": 100, "page": page, **extra})
             try:
-                price = int(prices.get("price") or 0) / 10 ** int(prices.get("currency_minor_unit", 0))
-            except ValueError:
-                continue
-            title = re_html(p.get("name", ""))
-            details = " ".join([*cats, *(t.get("name", "") for t in p.get("tags") or []),
-                                _text(p.get("short_description", "")), _text(p.get("description", ""))])
-            why = used_evidence(title, details)
-            _feed_item(result, title, p.get("permalink", ""), price, bool(p.get("is_in_stock")) and price > 0,
-                       _feed_category(cats, title), why)
-            count += 1
-        if len(rows) < 100:
-            break
-    result.complete.update(CATEGORIES)
+                rows = json.loads(fetcher.get(url))
+            except FetchError as exc:
+                if exc.status == 400 and page > 1:     # past the last page
+                    finished = True
+                    break
+                result.errors.append(f"{category or 'feed'} page {page}: {exc}")
+                break
+            except Exception as exc:
+                result.errors.append(f"{category or 'feed'} page {page}: {exc}")
+                break
+            result.pages_read += 1
+            for p in rows:
+                cats = [c.get("name", "") for c in p.get("categories", [])]
+                if any(w in c.lower() for c in cats for w in skip):
+                    continue
+                prices = p.get("prices") or {}
+                if wanted and prices.get("currency_code") not in (None, shop.get("currency")):
+                    continue            # wrong store view/currency: never record it
+                try:
+                    price = int(prices.get("price") or 0) / 10 ** int(prices.get("currency_minor_unit", 0))
+                except ValueError:
+                    continue
+                title = re_html(p.get("name", ""))
+                details = " ".join([*cats, *(t.get("name", "") for t in p.get("tags") or []),
+                                    _text(p.get("short_description", "")), _text(p.get("description", ""))])
+                why = used_evidence(title, details)
+                if wanted and why:
+                    continue            # new-stock shop: a used row is not a new price
+                permalink = p.get("permalink", "")
+                if wanted and permalink in seen_urls:
+                    continue            # one product in two tracked categories counts once
+                seen_urls.add(permalink)
+                _feed_item(result, title, permalink, price, bool(p.get("is_in_stock")) and price > 0,
+                           category or _feed_category(cats, title), why)
+                count += 1
+            if len(rows) < 100:
+                finished = True
+                break
+        else:
+            result.errors.append(f"{category or 'feed'}: stopped at max_pages "
+                                 f"{shop.get('max_pages', 20)} before the last page")
+        if finished:
+            if category:
+                result.complete.add(category)
+            else:
+                result.complete.update(CATEGORIES)
     log(shop_id, f"{count} products in the feed, {sum(1 for i in result.items if i.used)} second-hand")
 
 
@@ -350,7 +383,10 @@ def _part_urls(shop_id: str, shop: dict, fetcher: Fetcher, store: Store, result:
                force: bool) -> list[str]:
     """Product URLs in the sitemap that look like GPUs, CPUs, RAM or SSDs (cached for a week)."""
     cache = store.discovered(shop_id)
-    fresh = _age_days(cache.get("updated")) < SITEMAP_REFRESH_DAYS and cache.get("v") == PART_FILTER_VERSION
+    suffixes = [str(x).lower() for x in shop.get("sitemap_suffixes") or []]
+    fresh = (_age_days(cache.get("updated")) < SITEMAP_REFRESH_DAYS
+             and cache.get("v") == PART_FILTER_VERSION
+             and cache.get("suffixes", []) == suffixes)
     if cache.get("parts") and fresh and not force:
         return cache["parts"]
     try:
@@ -358,7 +394,15 @@ def _part_urls(shop_id: str, shop: dict, fetcher: Fetcher, store: Store, result:
     except Exception as exc:
         result.errors.append(f"sitemap: {exc}")
         return cache.get("parts", [])
-    if shop.get("sitemap_all_products"):
+    if suffixes:
+        # Strict scope (GCC Gaming PC): the shop ends every product slug
+        # with its category ("-graphics-cards", "-power-supplies", ...),
+        # so only the tracked categories' pages are ever downloaded --
+        # cases, cooling, pre-built PCs and the rest are refused from the
+        # sitemap alone, before any page is read.
+        parts = sorted({u for u, _ in entries
+                        if u.rstrip("/").lower().endswith(tuple(suffixes))})
+    elif shop.get("sitemap_all_products"):
         # SKU-only product URLs (GIST: /product/GV-N5080GAMING-OC-16GD,
         # /product/BX8071514400F) carry no part word for the slug filter,
         # so read every product page in rotation instead, the Ryans way.
@@ -373,6 +417,7 @@ def _part_urls(shop_id: str, shop: dict, fetcher: Fetcher, store: Store, result:
         result.errors.append("sitemap had no part pages")
         return cache.get("parts", [])
     store.save_discovered(shop_id, {"updated": _now().isoformat(timespec="seconds"), "v": PART_FILTER_VERSION,
+                                    "suffixes": suffixes,
                                     "sitemap_urls": len(entries), "parts": parts})
     return parts
 
@@ -385,6 +430,14 @@ def _slug_hint(slug: str) -> str | None:
     NOT_A_GPU still reject whole PCs, laptops and accessories, so a
     "gaming PC" slug that hints gpu is still refused."""
     s = slug.lower()
+    # Category suffixes some shops append to every slug (GCC Gaming PC:
+    # "-graphics-cards", "-processors", "-memory", "-storage",
+    # "-motherboards", "-power-supplies") name the category outright.
+    for suffix, category in (("-graphics-cards", "gpu"), ("-processors", "cpu"),
+                             ("-memory", "ram"), ("-storage", "ssd"),
+                             ("-motherboards", "mb"), ("-power-supplies", "psu")):
+        if s.rstrip("/").endswith(suffix):
+            return category
     if re.search(r"rtx|gtx|gt-?\d|rx-?\d|radeon|geforce|gv-|arc-?[ab]\d", s):
         return "gpu"
     if re.search(r"ryzen|core-?i\d|-i[3579]-|core-?ultra|pentium|celeron|athlon|processor", s):
@@ -398,6 +451,24 @@ def _slug_hint(slug: str) -> str | None:
     if re.search(r"power-supply|psu|smps|\d{3,4}w(?:-|$)", s):
         return "psu"
     return None
+
+
+def _recognize_sitemap(title: str, slug: str):
+    """Model for a sitemap product page. Some shops' page titles drop the
+    brand ("MAG B860 TOMAHAWK WIFI", "FURY GD 850W ...") while the slug
+    keeps it ("msi-mag-b860-...-motherboards"); appending the slug to the
+    title duplicates the chipset/model words and confuses the board
+    reader, so the slug alone (with its category hint) is the last try."""
+    hint = _slug_hint(slug)
+    words = slug.replace("-", " ")
+    # The slug alone must not turn a whole PC into its named part:
+    # "amd-rtx5060-gamingpc" reads as a bare RTX 5060 once the title
+    # (which says gaming PC) is dropped.
+    whole_system = re.search(
+        r"gaming-?pc|pre-?built|desktop|laptop|notebook|bundle|combo", slug.lower())
+    return (recognize(title) or recognize(f"{title} {words}")
+            or (recognize(title, hint) if hint else None)
+            or (recognize(words, hint) if hint and not whole_system else None))
 
 
 def run_sitemap(shop_id: str, shop: dict, fetcher: Fetcher, store: Store, result: ShopResult,
@@ -464,9 +535,7 @@ def run_sitemap(shop_id: str, shop: dict, fetcher: Fetcher, store: Store, result
             continue
         title = page.name or slug_text(u).replace("-", " ")
         slug = slug_text(u)
-        hint = _slug_hint(slug)
-        model = (recognize(title) or recognize(f"{title} {slug.replace('-', ' ')}")
-                 or (recognize(title, hint) if hint else None))
+        model = _recognize_sitemap(title, slug)
         extra = ""
         if model is None and re.search(r"\b(?:macbook|imac|mac mini|mac studio)\b", title, re.I):
             extra = page_text(html, title, 700)         # Macs: the configuration is in the key features
@@ -494,9 +563,7 @@ def run_sitemap(shop_id: str, shop: dict, fetcher: Fetcher, store: Store, result
     for u, v in pages.items():
         if v.get("k") and v.get("p") and _age_days(v.get("c")) <= PAGE_KEEP_DAYS:
             slug = slug_text(u)
-            hint = _slug_hint(slug)
-            model = (recognize(v["t"]) or recognize(f"{v['t']} {slug.replace('-', ' ')}")
-                     or (recognize(v["t"], hint) if hint else None)
+            model = (_recognize_sitemap(v["t"], slug)
                      or (recognize(f"{v['t']} {v['x']}") if v.get("x") else None))
             if model:
                 note = mac_warranty(f"{v['t']} {v.get('x', '')}") if model.category == "mac" else None

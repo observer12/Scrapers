@@ -24,10 +24,10 @@ from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup, Tag
 
-# AED/SGD/MYR/THB/RM/฿ are the regional shops from issue #21 (UAE, Singapore,
+# AED (incl. Arabic د.إ)/SGD/MYR/THB/RM/฿ are the regional shops from issue #21 (UAE, Singapore,
 # Malaysia, Thailand). "rm" is guarded with word boundaries so words ending
 # in "rm" (firm, harm, form) followed by a number are not read as a price.
-CURRENCY = r"(?:৳|tk\.?|bdt|₹|rs\.?|inr|us\$|\$|usd|aed|sgd|myr|thb|(?<![a-z])rm(?![a-z])|฿)"
+CURRENCY = r"(?:৳|tk\.?|bdt|₹|rs\.?|inr|us\$|\$|usd|aed|د\.إ|sgd|myr|thb|(?<![a-z])rm(?![a-z])|฿)"  # د.إ = AED (GCC Gaming PC)
 PRICE_TEXT = re.compile(
     rf"(?P<label>[^\d৳₹$฿]{{0,30}}?)\s*"
     rf"(?P<c1>{CURRENCY})?\s*"
