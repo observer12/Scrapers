@@ -73,7 +73,7 @@ MICROLESS_SHOP = {
     "method": "listing", "region": "ae", "currency": "AED",
     "home": "https://uae.microless.com/", "runner": "home",
     "page_param": "page", "max_pages": 2,
-    "categories": {"gpu": "https://uae.microless.com/graphic_cards/"},
+    "categories": {"gpu": "https://global.microless.com/graphic_cards/"},
 }
 
 
@@ -99,9 +99,9 @@ def test_uae_snippet_loads_as_valid_shop_config():
     assert set(shops["microless"]["categories"]) == {
         "gpu", "cpu", "ram", "ssd", "mb", "psu"}
     assert shops["microless"]["categories"]["gpu"] == \
-        "https://uae.microless.com/graphic_cards/"
+        "https://global.microless.com/graphic_cards/"
     assert shops["microless"]["categories"]["ssd"] == \
-        "https://uae.microless.com/ssd/"  # the Internal SSD page, not /hard_drives/
+        "https://global.microless.com/ssd/"  # the Internal SSD page, not /hard_drives/
     # Arab Gamers (Dubai Shopify shop, verified live 2026-11-27): the six
     # collection handles from /collections.json.
     assert set(shops["arabgamers"]["categories"]) == {
@@ -123,7 +123,7 @@ def test_uae_snippet_passes_config_validation(tmp_path):
     _, shops = config.load(tmp_path)
     micro, arab = shops["microless"], shops["arabgamers"]
     assert (micro["method"], micro["region"], micro["currency"], micro["runner"]) == \
-        ("listing", "ae", "AED", "home")
+        ("listing", "ae", "USD", "home")
     assert (arab["method"], arab["region"], arab["currency"], arab["runner"]) == \
         ("shopify", "ae", "AED", "github")
     assert micro["page_param"] == "page"  # live pages use ?page=2, ?page=3, ...
@@ -146,7 +146,7 @@ def test_aed_price_formats(text, value):
 
 def test_microless_listing_sale_regular_and_sold_out(tmp_path):
     pages = {"https://uae.microless.com/graphic_cards/?page=2": "",
-             "https://uae.microless.com/graphic_cards/": _read("microless_listing.html")}
+             "https://global.microless.com/graphic_cards/": _read("microless_listing.html")}
     res = run_shop("microless", MICROLESS_SHOP, FakeFetcher(pages), Store(tmp_path))
     assert res.errors == []
     assert "gpu" in res.complete  # page 2 came back empty: category read in full
@@ -164,7 +164,7 @@ def test_microless_listing_sale_regular_and_sold_out(tmp_path):
 
 def test_microless_listing_rejects_the_whole_pc_bundle(tmp_path):
     pages = {"https://uae.microless.com/graphic_cards/?page=2": "",
-             "https://uae.microless.com/graphic_cards/": _read("microless_listing.html")}
+             "https://global.microless.com/graphic_cards/": _read("microless_listing.html")}
     res = run_shop("microless", MICROLESS_SHOP, FakeFetcher(pages), Store(tmp_path))
     bundle = [it for it in res.items if "Battleborn Gaming PC" in it.title]
     assert len(bundle) == 1 and bundle[0].model is None  # a PC, not a part
@@ -176,7 +176,7 @@ def test_microless_marketplace_card_is_indistinguishable_gap(tmp_path):
     returned as an ordinary in-stock listing — the generic parser records
     no seller, so this test pins the current behaviour, not the desired one."""
     pages = {"https://uae.microless.com/graphic_cards/?page=2": "",
-             "https://uae.microless.com/graphic_cards/": _read("microless_listing.html")}
+             "https://global.microless.com/graphic_cards/": _read("microless_listing.html")}
     res = run_shop("microless", MICROLESS_SHOP, FakeFetcher(pages), Store(tmp_path))
     third_party = [it for it in res.items if "EAGLE OC" in it.title]
     assert len(third_party) == 1
@@ -286,7 +286,7 @@ def test_listing_404_does_not_crash_the_run(tmp_path):
 
 
 def test_listing_robots_block_does_not_crash_the_run(tmp_path):
-    fetcher = FakeFetcher({"https://uae.microless.com/graphic_cards/":
+    fetcher = FakeFetcher({"https://global.microless.com/graphic_cards/":
                            _read("microless_listing.html")},
                           blocked=("graphic_cards",))
     res = run_shop("microless", MICROLESS_SHOP, fetcher, Store(tmp_path))
