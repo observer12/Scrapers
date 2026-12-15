@@ -304,7 +304,7 @@ shops:
     region: ae
     currency: AED
     home: https://uae.microless.com/
-    runner: home
+    runner: github   # flipped 2026-12-16: VM probe 200 honest UA + JSON-LD; daily run is the GitHub-IP test
     method: listing
     page_param: page
     max_pages: 9   # the site refuses page 10 and deeper with 403 (verified 2026-11-21:
@@ -526,7 +526,7 @@ shops:
     region: th
     currency: THB
     home: https://www.bnn.in.th/
-    runner: home
+    runner: github   # flipped 2026-12-16: VM probe 200 honest UA + JSON-LD; daily run is the GitHub-IP test
     method: listing
     page_param: page
     max_pages: 8
@@ -547,8 +547,9 @@ shops:
     # mixes cases + PSUs (PSUs appear pages 2-5); case cards yield no
     # model, like Microless whole-PC bundles. RAM page mixes laptop RAM.
     # robots.txt is fully open. Sitemap is a stub, so listing pages are
-    # the only discovery source. Runner is home by Jolly's no-spend
-    # decision (Actions minutes exhausted, Nov 2026).
+    # the only discovery source. Runner flipped home->github 2026-12-16
+    # (Scrapers is public, Actions free; VM probe not blocked). If the
+    # daily run 403s, revert to home and it joins the home-runner list.
 
   gist:
     require_stock: true
