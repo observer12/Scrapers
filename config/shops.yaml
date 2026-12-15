@@ -467,12 +467,17 @@ shops:
     home: https://www.jib.co.th/
     runner: github
     method: products
+    engine: browser
     product_parser: jib
     product_urls:
       - https://www.jib.co.th/web/product/readProduct/74866/2988/VGA--%E0%B8%81%E0%B8%B2%E0%B8%A3%E0%B9%8C%E0%B8%94%E0%B8%AA%E0%B8%94%E0%B8%87%E0%B8%9C%E0%B8%A5--GALAX-GEFORCE-RTX-5070-1-CLICK-OC---12GB-GDDR7
       - https://www.jib.co.th/web/product/readProduct/74873/VGA--%E0%B8%81%E0%B8%B2%E0%B8%A3%E0%B9%8C%E0%B8%94%E0%B8%AA%E0%B8%94%E0%B8%87%E0%B8%9C%E0%B8%A5--GIGABYTE-GEFORCE-RTX-5070-EAGLE-OC-ICE-SFF-12G---12GB-GDDR7
       - https://www.jib.co.th/web/product/readProduct/75618/VGA--%E0%B8%81%E0%B8%B2%E0%B8%A3%E0%B9%8C%E0%B8%94%E0%B8%AA%E0%B8%94%E0%B8%87%E0%B8%9C%E0%B8%A5--INNO3D-GEFORCE-RTX-5070-TWIN-X2---12GB-GDDR7--N50702-12D7-195064N-
       - https://www.jib.co.th/web/product/readProduct/75999/42/VGA--%E0%B8%81%E0%B8%B2%E0%B8%A3%E0%B9%8C%E0%B8%94%E0%B8%AA%E0%B8%94%E0%B8%87%E0%B8%9C%E0%B8%A5--ASUS-DUAL-GEFORCE-RTX-5060-TI-16GB-GDDR7-OC-EDITION--DUAL-RTX5060TI-O16G-
+      - https://www.jib.co.th/web/product/readProduct/74993/2988/VGA--MSI-GEFORCE-RTX-5080-16G-VENTUS-3X-OC---16GB-GDDR7
+      - https://www.jib.co.th/web/product/readProduct/84366/42/VGA--ASUS-ROG-ASTRAL-GEFORCE-RTX-5090-32GB-GDDR7-BTF-OC-EDITION
+      - https://www.jib.co.th/web/product/readProduct/51233
+      - https://www.jib.co.th/web/product/readProduct/60349
     # Seeds refreshed 2026-11-21 (verified live, all in stock with visible
     # prices: GALAX RTX 5070 31,900 / Gigabyte RTX 5070 Eagle 32,600 /
     # Inno3D RTX 5070 Twin X2 31,400 / ASUS RTX 5060 Ti 16GB 31,500 THB).
@@ -481,9 +486,15 @@ shops:
     # Sitemap is a self-referential stub (web/sitemap.xml points to itself,
     # 1 URL, 0 part pages); the GPU category page
     # (web/product/product_list/3/1786) is JS-rendered via AJAX, so the
-    # generic listing reader finds nothing there. JIB stays seed-limited
-    # (4 URLs, 2 catalogue models) until a working discovery source is
-    # found. A visible price of N/A yields NO item (product_parser: jib).
+    # generic listing reader finds nothing there, so the Ryans sitemap
+    # method cannot apply to JIB: no sitemap, and category/product pages
+    # answer 403 to plain requests (GitHub runner, 2026-12-15: all seeds
+    # 403, 0 listings). engine: browser (Chrome fingerprint, the other
+    # half of the Ryans fix) is the remaining free route; seeds widened
+    # 2026-12-15 to RTX 5080/5090 + RAM + motherboard pages found in
+    # search (MSI RTX 5080 70,900 THB in stock when crawled). If the
+    # browser engine also gets 403 on GitHub, JIB needs the home runner.
+    # A visible price of N/A yields NO item (product_parser: jib).
     # robots.txt does not disallow readProduct.
 
   advice:
@@ -546,28 +557,21 @@ shops:
     currency: THB
     home: https://store.gist.co.th/
     runner: github
-    method: listing
-    page_param: page
-    max_pages: 2
-    categories:
-      gpu: https://store.gist.co.th/category/pc-gpu
-      cpu: https://store.gist.co.th/category/pc-cpu
-      ram: https://store.gist.co.th/category/pc-dram
-      ssd: https://store.gist.co.th/category/pc-ssd
-      mb: https://store.gist.co.th/category/pc-mainboard
-      psu: https://store.gist.co.th/category/pc-psu
-    # Added 2026-11-27. All 6 category URLs verified live 2026-11-27 from
-    # this VM (40-48 products/page, ฿ prices; in-stock after the reader
-    # fix: gpu 7/11, cpu 18/29, ram 23/36, mb 11/26, psu 15/28, ssd 12/18).
-    # Single page per category (no pagination links); robots.txt disallows
-    # /*?*page=, so page 2 is robots-blocked and a category is never
-    # marked "complete" — expected, not an error. "Price on request"
-    # products (Thai สอบถามราคา) have no price and yield no item.
-    # Out-of-stock cards carry a Thai สินค้าหมด pill; that phrase was added
-    # to the shared UNAVAILABLE list (parse.py). GIST titles are short
-    # (e.g. "CX650 Gold") and some fall below the reader's 15-char name
-    # gate, so a few priced cards are missed. Runner is home by Jolly's
-    # no-spend decision (Actions minutes exhausted, Nov 2026).
+    method: sitemap
+    sitemap: https://store.gist.co.th/sitemap.xml
+    pages_per_day: 1200
+    sitemap_all_products: true
+    product_parser: gist
+    # Ryans method from 2026-12-15: read product pages from the sitemap
+    # (declared in robots.txt; index verified live: 6,291 product URLs).
+    # Listing pages cap at 48 links per category (CPU lists 51 models),
+    # so listings silently truncated coverage. Product URLs are SKU-only
+    # (/product/GV-N5080GAMING-OC-16GD, /product/BX8071514400F), so the
+    # slug part-filter cannot work: sitemap_all_products reads every
+    # product page in rotation (1,200/day, in-stock pages re-read daily,
+    # like Ryans). Unconfirmed price/stock pages yield NO item
+    # (product_parser: gist) - the generic reader otherwise reads the
+    # 5,000 THB free-shipping threshold as an RTX 5080 price.
 
   # ---- shops from the first PC Graph (Feb - Jul 2026). Their old prices stay on the charts.
   potakait:
