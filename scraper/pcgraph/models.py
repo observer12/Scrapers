@@ -1028,3 +1028,61 @@ def slug_might_be_part(slug: str) -> bool:
                             "portable", "enclosure", "cooler", "keyboard", "mouse", "headphone")):
         return False
     return bool(_SLUG_HINT.search(s))
+
+
+# The six component categories pc-graph tracks for every shop. Macs are a
+# seventh, Bangladesh-only extra, so a shop configured components-only must
+# never spend reads on them either.
+TRACKED_COMPONENT_CATEGORIES = ("gpu", "cpu", "ram", "ssd", "mb", "psu")
+
+# SKU-only product URLs (GIST: /product/GV-N5080GAMING-OC-16GD,
+# /product/BX8071514400F, /product/KF560C36BBE2K2-32) carry no part word
+# for slug_might_be_part, so the six categories are recognised by the
+# manufacturers' SKU shapes instead. Each alternative is one category:
+#   gpu  RTX/GTX/RX chips, Gigabyte GV-N..., MSI "<chip>-<vram>G-...",
+#        Inno3D N<chip>...GD, GT 710/730/1030
+#   cpu  Intel BX807/CM807/AT807 boxed/tray SKUs, AMD YD... SKUs
+#   ram  Kingston KF/KVR, Corsair CMK/CMG/CMH, G.Skill F4/F5 kits
+#   ssd  WD WDS/WDSSD/WDBB, Kingston SKC/SNV/SA400, SanDisk SDSS/SDSP
+#   mb   a chipset token (B760M, X870E, TRX50, WRX80, ...) in the SKU
+#   psu  Gigabyte GP-, Thermaltake PS-, Corsair RM/CX/HX/SF wattage SKUs
+# Deliberately absent: cases (3500X-TG-BK, 5000D-AIRFLOW), monitors
+# (27E1N1100D), notebooks (3YM76AA), HDDs (WD10EZEX, ST1000DM), coolers,
+# peripherals and Macs - none of them serve a tracked model, so a
+# components-only shop never reads their pages at all.
+_SKU_COMPONENT = re.compile(
+    r"(?:rtx|gtx)[-_ ]?\d{3,4}|rx[-_ ]?\d{4}|gv-n\d{3,4}|gt[-_ ]?(?:710|730|1030)\b"
+    r"|^(?:3050|3060|3070|3080|3090|4060|4070|4080|4090|5050|5060|5070|5080|5090"
+    r"|6600|6700|6800|6900|7600|7700|7800|7900|9060|9070)(?:ti|xt)?[-_]"
+    r"|^n(?:710|730|1030|3050|3060|4060|5060|5070|5080)|ventus|windforce"
+    r"|^(?:bx807|cm807|at807)|^yd\d[-_]|^yd\d{4}"
+    r"|^(?:kf\d|kvr\d|cm[kgh]\d|f[45]-\d)"
+    r"|^(?:wds\d|wdssd|wdbb|skc\d|snv\d|sa400|sdss|sdsp|sdsn|mz-|ct\d{3,4}[a-z])"
+    r"|(?:^|[-_])(?:[abhxz]\d{3}[eim]?|trx50|wrx80)(?:[-_]|$)"
+    r"|^(?:gp-|ps-|rm\d{3,4}|cx\d{3,4}|hx\d{3,4}|sf\d{3,4}|p\d{3}ss|ud\d{3,4}gm|ae\d{3}pm|tr2s)",
+    re.I,
+)
+
+_NOT_COMPONENT = ("laptop", "notebook", "monitor", "macbook", "imac", "mac-mini",
+                  "mac-studio", "external", "portable", "enclosure", "cooler",
+                  "keyboard", "mouse", "headphone", "headset", "printer",
+                  "projector", "airflow", "-tg-", "case", "chair", "ups",
+                  "router", "switch")
+
+
+def slug_is_tracked_component(slug: str) -> bool:
+    """True only for a GPU/CPU/RAM/SSD/motherboard/PSU product URL.
+
+    Stricter than slug_might_be_part: descriptive part slugs still pass,
+    SKU-only slugs pass by manufacturer SKU shape, and everything else -
+    Macs included - is refused before its page is ever downloaded. The
+    page itself is still judged by recognize() after reading, so a false
+    positive here costs one read, never a wrong price.
+    """
+    s = slug.lower()
+    if any(w in s for w in _NOT_COMPONENT):
+        return False
+    if _SKU_COMPONENT.search(s):
+        return True
+    # Descriptive slug: reuse the part hint, minus its Mac allowance.
+    return bool(_SLUG_HINT.search(s))
