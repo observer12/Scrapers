@@ -298,6 +298,31 @@ shops:
     # Verified 2026-11-20: 20 listings, 20 recognised, 0 problems in the
     # dry-run; 19 of the first 20 were out of stock (genuine, spot-checked).
 
+  computech:
+    require_stock: true
+    name: Computech Store
+    region: in
+    currency: INR
+    home: https://computechstore.in
+    runner: github
+    method: sitemap
+    sitemap: https://computechstore.in/sitemap.xml
+    pages_per_day: 300
+    max_minutes: 30
+    # Added 2026-12-16 (four-shops batch 2). robots.txt disallows every
+    # query-string URL (/*?*), so listing pagination (?page=) and the
+    # sitemap index's ?p=2/?p=3 product children are all off limits; the
+    # declared sitemap's first product child (clean path) alone held
+    # 10,000 product URLs, 1,924 part-looking by slug (GPU/CPU/RAM/SSD/
+    # motherboard/PSU/Mac only - the slug filter drops the rest), read in
+    # rotation like Vedant. Coverage is therefore partial until the shop
+    # serves clean-path child sitemaps. Verified live 2026-12-16 from the
+    # VM: robots/sitemap/category/product all 200; GPU category page 1
+    # gave 20 listings, 14 recognised, all in stock; a GPU product page
+    # read 63,799 INR in stock and a MacBook Air M4 page 89,399 INR
+    # genuinely out of stock (JSON-LD OutOfStock), so require_stock
+    # keeps placeholder/unconfirmed offers off the charts.
+
   microless:
     require_stock: true
     name: Microless UAE
@@ -355,6 +380,41 @@ shops:
     # (Vii PC). robots.txt is the standard Shopify template; collections
     # are allowed. Runner is home by Jolly's no-spend decision (Actions
     # minutes exhausted, Nov 2026), even though the shop answers this VM.
+
+  gearup:
+    require_stock: true
+    name: Gear-up.me
+    region: ae
+    currency: AED
+    home: https://gear-up.me/
+    runner: home
+    engine: browser
+    method: listing
+    page_param: p
+    max_pages: 5   # 20 products/page; pilot budget, raise after first run
+    categories:
+      gpu: https://gear-up.me/graphics-card.html
+      cpu: https://gear-up.me/processors.html
+      ram: https://gear-up.me/memory.html
+      ssd: https://gear-up.me/storage-devices/hard-drives-for-pcs.html
+      mb: https://gear-up.me/motherboard.html
+      psu: https://gear-up.me/chassis-and-psu/power-supply-unit.html
+      mac:
+        - https://gear-up.me/laptops/macbook.html
+        - https://gear-up.me/computers/mini-pc/mac-mini.html
+    # Re-added 2026-12-16 (four-shops batch 2) as a HOME-runner shop, not
+    # a replacement for Arab Gamers. The root store view is UAE/AED;
+    # /sar/, /bhd/, /kwd/ and /omr/ are other countries/currencies and
+    # must never be configured here (tests pin the root paths). Search-
+    # index evidence 2026-12-16: PSU category 253 items AED, MacBook
+    # 117 items (79 in stock) AED, Mac mini 11 items AED, AMD GPU /
+    # motherboard / DDR5 subcategories all priced in AED; parent
+    # category URLs follow the same Magento tree. SSD category mixes
+    # HDDs - only recognised SSD models are recorded. LIVE BLOCKER:
+    # the VM still gets HTTP 403 (robots.txt included, 2026-12-16), as
+    # in November, so no live yield is claimed; the residential home
+    # runner's first run settles whether it delivers. Do not move to
+    # GitHub until a home run produces priced in-stock listings.
 
   viipc:
     require_stock: true
@@ -572,6 +632,32 @@ shops:
     # like Ryans). Unconfirmed price/stock pages yield NO item
     # (product_parser: gist) - the generic reader otherwise reads the
     # 5,000 THB free-shipping threshold as an RTX 5080 price.
+
+  ihavecpu:
+    name: iHAVECPU
+    region: th
+    currency: THB
+    home: https://ihavecpu.com/
+    runner: home
+    engine: browser
+    method: search
+    search_url: "https://ihavecpu.com/product/search/{query}"
+    every_day: [gpu, cpu]
+    others_every: 7
+    searches_per_day: 120   # pilot budget; raise after the first home run
+    delay_seconds: 4
+    # Added 2026-12-16 (four-shops batch 2) as the Thailand backup shop.
+    # robots.txt (read via search index 2026-12-16) disallows /api,
+    # /cart, /checkout etc. but allows product/search HTML, so discovery
+    # is the search method (like Newegg/Amazon), never the API. Search
+    # pages show priced standalone parts (e.g. VGA RTX 5060 16,990 THB,
+    # 182 VGA products) alongside whole-PC bundles; only listings whose
+    # title recognises as the searched model are recorded, so bundles
+    # and notebooks cannot leak in. LIVE BLOCKER: Cloudflare answers
+    # HTTP 403 to the VM (robots.txt included, 2026-12-16), so no live
+    # yield is claimed; the residential home runner's first run settles
+    # whether it delivers. Macs are searched in the weekly rotation
+    # only - no Mac range was verified.
 
   # ---- shops from the first PC Graph (Feb - Jul 2026). Their old prices stay on the charts.
   potakait:

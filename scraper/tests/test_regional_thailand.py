@@ -85,16 +85,17 @@ def test_thailand_snippet_loads_as_both_shop_configs(tmp_path):
     """The delivered snippet is valid shops.yaml content for jib + advice +
     banana + gist."""
     snippet, raw = _thailand_shops()
-    assert set(snippet) == {"jib", "advice", "banana", "gist"}
+    assert set(snippet) == {"jib", "advice", "banana", "gist", "ihavecpu"}  # ihavecpu backup, 2026-12-16
     (tmp_path / "config").mkdir()
     (tmp_path / "config" / "shops.yaml").write_text(
         yaml.safe_dump({"user_agent": "test", "shops": snippet}), encoding="utf-8")
     _, shops = config.load(tmp_path)
-    for shop_id in ("jib", "advice", "banana", "gist"):
+    for shop_id in ("jib", "advice", "banana", "gist", "ihavecpu"):
         shop = shops[shop_id]
         assert shop["region"] == "th" and shop["currency"] == "THB"
     assert shops["jib"]["runner"] == shops["gist"]["runner"] == "github"
     assert shops["advice"]["runner"] == shops["banana"]["runner"] == "home"
+    assert shops["ihavecpu"]["runner"] == "home"  # Cloudflare 403 to the VM
     # JIB: the sitemap proved unreadable in the dry-run, so it is products
     # with the four verified seed URLs; Advice: sitemap discovery.
     assert shops["jib"]["method"] == "products"

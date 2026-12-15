@@ -992,10 +992,22 @@ def guess_category(title: str) -> str | None:
     return None
 
 
+# A title naming both a CPU model and a GPU chip is a whole-PC spec list
+# (iHAVECPU bundles: "RYZEN 5 5500 / A520 / RTX 5060 8GB / 16GB DDR4 /
+# M.2 500GB / 650W"), never a bare component - its price is the whole
+# machine's. Macs are exempt: their titles name chip + GPU cores.
+_WHOLE_PC_SPEC = (
+    re.compile(r"\b(?:ryzen\s?[3579]|core\s?i[3579]|core\s?ultra\s?[3579])\b", re.I),
+    re.compile(r"\b(?:rtx|gtx)\s?\d{4}\b|\brx\s?\d{4}\b", re.I),
+)
+
+
 def recognize(title: str, category: str | None = None, allow_used: bool = False) -> Model | None:
     """The model a listing belongs to, or None if it is not a bare GPU, CPU, RAM, SSD, board or PSU.
     Second-hand listings are refused unless allow_used (the used-market shops)."""
     if (_NOT_NEW.search(title) or is_used(title)) and not allow_used:
+        return None
+    if category != "mac" and all(p.search(title) for p in _WHOLE_PC_SPEC):
         return None
     if allow_used:
         title = strip_condition(re.sub(r"\b(refurbished|refurb|renewed|recertified|open[- ]box|like new)\b", " ", title, flags=re.I))
