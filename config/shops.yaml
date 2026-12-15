@@ -560,20 +560,23 @@ shops:
     method: sitemap
     sitemap: https://store.gist.co.th/sitemap.xml
     pages_per_day: 600
-    sitemap_components_only: true
+    sitemap_tracked_only: true
     product_parser: gist
     # Ryans method from 2026-12-15: read product pages from the sitemap
     # (declared in robots.txt; index verified live: 6,291 product URLs).
     # Listing pages cap at 48 links per category and ?page= is
     # robots-disallowed, so listings silently truncated coverage.
-    # Only the six tracked component categories are read, nothing else:
-    # live category counts 2026-12-16 are GPU 42, CPU 51, RAM 90, SSD 65,
-    # motherboard 215, PSU 49 = 512 useful components of the 6,291 URLs.
+    # Only what pc-graph tracks is read, nothing else: the six component
+    # categories plus Macs. Live category counts 2026-12-16 are GPU 42,
+    # CPU 51, RAM 90, SSD 65, motherboard 215, PSU 49 = 512 useful
+    # components of the 6,291 URLs; GIST lists no Mac computers today
+    # (its Apple category is iPhone/iPad/accessories), so Macs add 0
+    # for now but are read the moment one appears.
     # Product URLs are SKU-only (/product/GV-N5080GAMING-OC-16GD,
-    # /product/BX8071514400F), so sitemap_components_only recognises the
-    # six categories by manufacturer SKU shape (models.py
-    # slug_is_tracked_component) and never downloads a notebook, monitor,
-    # case, printer or Mac page. 600 pages/day covers every useful
+    # /product/BX8071514400F), so sitemap_tracked_only recognises the
+    # tracked categories by manufacturer SKU shape (models.py
+    # slug_is_tracked_product) and never downloads a notebook, monitor,
+    # case or printer page. 600 pages/day covers every useful
     # component daily. Unconfirmed price/stock pages yield NO item
     # (product_parser: gist) - the generic reader otherwise reads the
     # 5,000 THB free-shipping threshold as an RTX 5080 price.
