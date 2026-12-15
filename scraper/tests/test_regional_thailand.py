@@ -114,9 +114,9 @@ def test_thailand_snippet_loads_as_both_shop_configs(tmp_path):
     assert set(shops["banana"]["categories"]) == {
         "gpu", "cpu", "ram", "ssd", "mb", "psu"}
     assert shops["banana"]["categories"]["gpu"] == \
-        "https://www.bnn.in.th/en/p/computer-hardware-diy/computer-hardware-diy-0/graphic-card-0"
+        "https://www.bnn.in.th/th/p/computer-hardware-diy/computer-hardware-diy-0/graphic-card-0"
     assert shops["banana"]["categories"]["psu"] == \
-        "https://www.bnn.in.th/en/p/computer-hardware-diy/case-and-power-supply-0"
+        "https://www.bnn.in.th/th/p/computer-hardware-diy/case-and-power-supply-0"
     assert shops["banana"]["max_pages"] == 8  # GPU pagination verified to page 8
     # GIST Store: Ryans method from 2026-12-15 - product pages from the
     # sitemap (listings cap at 48 links/category), SKU-only URLs read in

@@ -302,8 +302,8 @@ shops:
     require_stock: true
     name: Microless UAE
     region: ae
-    currency: AED
-    home: https://uae.microless.com/
+    currency: USD
+    home: https://global.microless.com/
     runner: home
     method: listing
     page_param: page
@@ -311,12 +311,12 @@ shops:
                    # page 9 is 200, pages 10/11 are 403), so 9 is the most it serves;
                    # mb/psu therefore cover ~216 of ~370 listings each
     categories:
-      gpu: https://uae.microless.com/graphic_cards/
-      cpu: https://uae.microless.com/cpus/
-      ram: https://uae.microless.com/memory/
-      ssd: https://uae.microless.com/ssd/
-      mb: https://uae.microless.com/motherboards/
-      psu: https://uae.microless.com/power_supplies/
+      gpu: https://global.microless.com/graphic_cards/
+      cpu: https://global.microless.com/cpus/
+      ram: https://global.microless.com/memory/
+      ssd: https://global.microless.com/ssd/
+      mb: https://global.microless.com/motherboards/
+      psu: https://global.microless.com/power_supplies/
     # Verified 2026-11-20: all six category URLs load; dry-run 329 listings,
     # 282 recognised, 0 problems. Category totals: gpu 200, cpu 135, ram 203,
     # ssd 159, mb 371, psu 366 at 24/page. Re-verified 2026-11-21: 1,059
@@ -531,12 +531,12 @@ shops:
     page_param: page
     max_pages: 8
     categories:
-      gpu: https://www.bnn.in.th/en/p/computer-hardware-diy/computer-hardware-diy-0/graphic-card-0
-      cpu: https://www.bnn.in.th/en/p/computer-hardware-diy/cpu-computer-hardware-diy
-      ram: https://www.bnn.in.th/en/p/computer-hardware-diy/ram-computer-hardware-diy
-      ssd: https://www.bnn.in.th/en/p/computer-hardware-diy/harddisk-and-solid-state-drive-0
-      mb: https://www.bnn.in.th/en/p/computer-hardware-diy/mainboard-computer-hardware-diy
-      psu: https://www.bnn.in.th/en/p/computer-hardware-diy/case-and-power-supply-0
+      gpu: https://www.bnn.in.th/th/p/computer-hardware-diy/computer-hardware-diy-0/graphic-card-0
+      cpu: https://www.bnn.in.th/th/p/computer-hardware-diy/cpu-computer-hardware-diy
+      ram: https://www.bnn.in.th/th/p/computer-hardware-diy/ram-computer-hardware-diy
+      ssd: https://www.bnn.in.th/th/p/computer-hardware-diy/harddisk-and-solid-state-drive-0
+      mb: https://www.bnn.in.th/th/p/computer-hardware-diy/mainboard-computer-hardware-diy
+      psu: https://www.bnn.in.th/th/p/computer-hardware-diy/case-and-power-supply-0
     # Added 2026-11-27. Thailand's biggest IT chain; all 6 category URLs
     # verified live 2026-11-27 from this VM (24 products/page, ฿ prices,
     # English "Out of stock" markers; GPU page 1: 24 products, 18 in stock
