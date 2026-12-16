@@ -95,7 +95,8 @@ def _uae_shops() -> dict:
 def test_uae_snippet_loads_as_valid_shop_config():
     """Verify UAE shop settings and each configured runner."""
     shops = _uae_shops()
-    assert set(shops) == {"microless", "arabgamers", "anigma", "gearup"}  # anigma + gearup added 2026-12-16
+    assert set(shops) == {"microless", "arabgamers", "anigma", "gearup",
+                          "gccgamingpc"}  # anigma/gearup/gcc added 2026-12-16
     assert set(shops["microless"]["categories"]) == {
         "gpu", "cpu", "ram", "ssd", "mb", "psu", "mac"}  # mac added 2026-12-16
     assert shops["microless"]["categories"]["gpu"] == \
@@ -115,6 +116,14 @@ def test_uae_snippet_loads_as_valid_shop_config():
         "psu": "psu-power-supply",
         "mac": "macbook-imac",
     }
+    # GCC Gaming PC (added 2026-12-16): sitemap, strict category suffixes.
+    gcc = shops["gccgamingpc"]
+    assert (gcc["method"], gcc["region"], gcc["currency"], gcc["runner"]) == \
+        ("sitemap", "ae", "AED", "github")
+    assert gcc["sitemap"] == "https://gccgamingpc.com/sitemap/en-products.xml"
+    assert set(gcc["sitemap_suffixes"]) == {
+        "-graphics-cards", "-processors", "-memory",
+        "-storage", "-motherboards", "-power-supplies"}
 
 
 def test_uae_snippet_passes_config_validation(tmp_path):
