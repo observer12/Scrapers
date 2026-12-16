@@ -661,54 +661,117 @@ def run_products(shop_id: str, shop: dict, fetcher: Fetcher, result: ShopResult)
         result.items.append(Item(page.name, url, page.price, page.in_stock, model, note=page.note))
 
 
+_SHOPIFY_CAPACITY_LIST = re.compile(
+    r"\[[^\]]*/[^\]]*\]|(?:\b\d+(?:\.\d+)?\s*(?:GB|TB|W)\b\s*/\s*)+\d+(?:\.\d+)?\s*(?:GB|TB|W)\b",
+    re.I)
+
+
+def _shopify_variant_model(title: str, variant_title: str, category: str) -> Model | None:
+    """The model one variant is, when the variant name carries the capacity.
+
+    Some shops put the size only in the variant ("Apacer DDR4 3200Mhz Desktop
+    Memory", variants 8GB/16GB/32GB) or list every size in the title
+    ("Samsung 990 Pro 1TB / 2TB / 4TB", variant "2TB"). Reading the title
+    alone would price the 2TB variant as the 1TB model, so the size list is
+    dropped and the variant's own words decide. Colour-only variants
+    ("Black", "OC Edition") fall back to the title's model.
+    """
+    variant_title = (variant_title or "").strip()
+    if variant_title and variant_title.lower() not in ("default", "default title"):
+        cleaned = _SHOPIFY_CAPACITY_LIST.sub(" ", title)
+        model = recognize(f"{cleaned} {variant_title}", category)
+        if model:
+            return model
+    return recognize(title, category)
+
+
 def run_shopify(shop_id: str, shop: dict, fetcher: Fetcher, result: ShopResult) -> None:
     """Shopify shops: every product in each category's public products.json feed.
 
     One request per page of 250 products; each product's variants carry the
-    price and stock, so no product page is read. The price is the lowest
-    in-stock variant's price, else the lowest variant price; a product is in
-    stock when any variant is available. Stock is explicit per variant, so
-    nothing is ever assumed in stock without evidence.
+    price and stock, so no product page is read. Variants that are different
+    models (capacity in the variant name) become separate items, each priced
+    by its own cheapest in-stock variant, else its cheapest variant; an item
+    is in stock when any of its variants is available. Stock is explicit per
+    variant, so nothing is ever assumed in stock without evidence.
+
+    A category is normally a collection handle. A shop with no per-category
+    collections (Brightstar: one mixed "pc-components" collection) maps
+    several categories to the same handle with a product_types filter, e.g.
+    gpu: {handle: pc-components, product_types: [Graphic Card]} — only the
+    tracked types are read, everything else in the collection is ignored,
+    and the shared feed is fetched once however many categories use it.
     """
     base = shop["home"].rstrip("/")
+    feed_cache: dict[str, tuple[list | None, str | None]] = {}
     for category in CATEGORIES:
-        handle = shop.get("categories", {}).get(category)
+        entry = shop.get("categories", {}).get(category)
+        if not entry:
+            continue
+        if isinstance(entry, dict):
+            handle = entry.get("handle") or ""
+            product_types = {str(t).strip().lower() for t in entry.get("product_types") or []}
+        else:
+            handle, product_types = str(entry), set()
         if not handle:
             continue
         count = 0
         read_ok = False
         for page in range(1, int(shop.get("max_pages", 10)) + 1):
             url = f"{base}/collections/{handle}/products.json?limit=250&page={page}"
-            try:
-                data = json.loads(fetcher.get(url))
-            except Exception as exc:
-                result.errors.append(f"{category} page {page}: {exc}")
+            if url not in feed_cache:
+                try:
+                    data = json.loads(fetcher.get(url))
+                    feed_cache[url] = (data.get("products") or [], None)
+                    result.pages_read += 1
+                except Exception as exc:
+                    feed_cache[url] = (None, str(exc))
+            products, error = feed_cache[url]
+            if error is not None or products is None:
+                result.errors.append(f"{category} page {page}: {error}")
                 break
-            result.pages_read += 1
             read_ok = True
-            products = data.get("products") or []
             for p in products:
-                pairs: list[tuple[float, bool]] = []
+                if product_types and str(p.get("product_type") or "").strip().lower() not in product_types:
+                    continue
+                title = (p.get("title") or "").strip()
+                if not title:
+                    continue
+                # Group the variants by the model each one is, so a capacity
+                # variant is never priced as a different model.
+                groups: dict[str, dict] = {}
                 for v in p.get("variants") or []:
                     try:
                         price = float(str(v.get("price")).replace(",", ""))
                     except (TypeError, ValueError):
                         continue
-                    if price > 0:
-                        pairs.append((price, bool(v.get("available"))))
-                if not pairs:
-                    continue
-                live = [price for price, ok in pairs if ok]
-                price = min(live) if live else min(price for price, _ in pairs)
-                title = (p.get("title") or "").strip()
-                if not title:
+                    if price <= 0:
+                        continue
+                    variant_title = str(v.get("title") or "").strip()
+                    model = _shopify_variant_model(title, variant_title, category)
+                    key = model.key if model else ""
+                    group = groups.setdefault(key, {"model": model, "pairs": []})
+                    group["pairs"].append((price, bool(v.get("available")), variant_title))
+                if not groups:
                     continue
                 # Handles can hold non-ASCII (Vii PC has a ™ in one); quote it.
                 url_p = base + "/products/" + quote(str(p.get("handle") or ""), safe="-")
-                model = recognize(title, category)
-                result.items.append(Item(title, url_p, price, bool(live), model))
-                _seen(result, category, title, url_p, price, bool(live), model)
-                count += 1
+                title_model = recognize(title, category)
+                for group in groups.values():
+                    pairs = group["pairs"]
+                    live = [(price, vt) for price, ok, vt in pairs if ok]
+                    price, variant_title = min(live) if live else min(
+                        (price, vt) for price, _ok, vt in pairs)
+                    model = group["model"]
+                    shown = title
+                    if (model and variant_title
+                            and variant_title.lower() not in ("default", "default title")
+                            and (len(groups) > 1 or title_model is None
+                                 or model.key != title_model.key)):
+                        shown = f"{title} ({variant_title})"
+                    result.items.append(Item(shown, url_p, price, bool(live), model))
+                    _seen(result, category, shown, url_p, price, bool(live), model)
+                    count += 1
             if len(products) < 250:
                 break
         log(shop_id, f"{category}: {count} products")

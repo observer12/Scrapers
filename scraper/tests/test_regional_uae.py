@@ -95,7 +95,7 @@ def _uae_shops() -> dict:
 def test_uae_snippet_loads_as_valid_shop_config():
     """Verify UAE shop settings and each configured runner."""
     shops = _uae_shops()
-    assert set(shops) == {"microless", "arabgamers"}
+    assert set(shops) == {"microless", "arabgamers", "anigma"}
     assert set(shops["microless"]["categories"]) == {
         "gpu", "cpu", "ram", "ssd", "mb", "psu"}
     assert shops["microless"]["categories"]["gpu"] == \
@@ -121,11 +121,19 @@ def test_uae_snippet_passes_config_validation(tmp_path):
     (tmp_path / "config" / "shops.yaml").write_text(
         yaml.safe_dump({"shops": _uae_shops()}), encoding="utf-8")
     _, shops = config.load(tmp_path)
-    micro, arab = shops["microless"], shops["arabgamers"]
+    micro, arab, anigma = shops["microless"], shops["arabgamers"], shops["anigma"]
     assert (micro["method"], micro["region"], micro["currency"], micro["runner"]) == \
         ("listing", "ae", "AED", "home")
     assert (arab["method"], arab["region"], arab["currency"], arab["runner"]) == \
         ("shopify", "ae", "AED", "github")
+    # Anigma joined 2026-12-16 (Shopify feed, verified live that day).
+    assert (anigma["method"], anigma["region"], anigma["currency"], anigma["runner"]) == \
+        ("shopify", "ae", "AED", "github")
+    assert anigma["home"] == "https://www.anigma.com"
+    assert anigma["categories"] == {"gpu": "gpu", "cpu": "cpus", "ram": "rams",
+                                    "ssd": "solid-state-drive", "mb": "motherboards",
+                                    "psu": "power-supply"}
+    assert anigma["require_stock"] is True
     assert micro["page_param"] == "page"  # live pages use ?page=2, ?page=3, ...
 
 
