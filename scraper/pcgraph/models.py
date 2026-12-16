@@ -872,6 +872,11 @@ def mac_parts(text: str) -> dict | None:
     if m and int(m.group(1)) in MAC_RAM and int(m.group(1)) <= max_ram:
         ram, storage = int(m.group(1)), _mac_storage(int(m.group(2)), m.group(3))
     if not (ram and storage):
+        # ALL IT writes storage first: "MACBOOK AIR 15-INCH M3 8C10G/512GB/8GB"
+        m = re.search(r"(?<![0-9])(\d{1,4})\s?(gb|tb)\s?/\s?(\d{1,3})\s?gb(?![0-9])", t)
+        if m and int(m.group(3)) in MAC_RAM and int(m.group(3)) <= max_ram:
+            ram, storage = int(m.group(3)), _mac_storage(int(m.group(1)), m.group(2))
+    if not (ram and storage):
         r = (re.search(r"(?<![0-9])(\d{1,3})\s?gb\s?(?:ram|unified|memory)", t) or
              re.search(r"(?:ram|memory)\s?:\s?(\d{1,3})\s?gb", t))
         st = (re.search(r"(?:storage|ssd)\s?:?\s?(\d{1,4})\s?(gb|tb)", t) or
@@ -1039,4 +1044,83 @@ def slug_might_be_part(slug: str) -> bool:
     if any(w in s for w in ("laptop", "notebook", "monitor", "-pc-", "desktop-pc", "external",
                             "portable", "enclosure", "cooler", "keyboard", "mouse", "headphone")):
         return False
+    return bool(_SLUG_HINT.search(s))
+
+
+# Everything pc-graph tracks: the six component categories plus Macs
+# (Jolly, 2026-12-16: Macs are wanted from GIST too, not just Bangladesh).
+TRACKED_SITEMAP_CATEGORIES = ("gpu", "cpu", "ram", "ssd", "mb", "psu", "mac")
+
+# SKU-only product URLs (GIST: /product/GV-N5080GAMING-OC-16GD,
+# /product/BX8071514400F, /product/KF560C36BBE2K2-32) carry no part word
+# for slug_might_be_part, so the six categories are recognised by the
+# manufacturers' SKU shapes instead. Each alternative is one category:
+#   gpu  RTX/GTX/RX chips, Gigabyte GV-N..., MSI "<chip>-<vram>G-...",
+#        Inno3D N<chip>...GD, GT 710/730/1030
+#   cpu  Intel BX807/CM807/AT807 boxed/tray SKUs, AMD YD... SKUs
+#   ram  Kingston KF/KVR, Corsair CMK/CMG/CMH, G.Skill F4/F5 kits
+#   ssd  WD WDS/WDSSD/WDBB, Kingston SKC/SNV/SA400, SanDisk SDSS/SDSP
+#   mb   a chipset token (B760M, X870E, TRX50, WRX80, ...) in the SKU
+#   psu  Gigabyte GP-, Thermaltake PS-, Corsair RM/CX/HX/SF wattage SKUs
+# Deliberately absent: cases (3500X-TG-BK, 5000D-AIRFLOW), monitors
+# (27E1N1100D), notebooks (3YM76AA), HDDs (WD10EZEX, ST1000DM), coolers
+# and peripherals - none of them serve a tracked model, so a
+# tracked-only shop never reads their pages at all.
+#   mac  descriptive macbook/imac/mac-mini/mac-studio slugs, and bare
+#        Apple part numbers (MGN63TH/A, MC6T4TH/A). GIST prefixes its
+#        iPhone/iPad/accessory SKUs (IP-, IPA7-, IPM7-, IPP-, KEY-,
+#        CAB-, CASE-, IC-, WB-, PENC-/PENP-, ACC-, ADT-, ATV-, SLEEVE-), so
+#        those are refused by prefix; a bare Apple part number that
+#        turns out not to be a Mac costs one read, never a wrong price,
+#        because recognize() judges the page after reading.
+_SKU_COMPONENT = re.compile(
+    r"(?:rtx|gtx)[-_ ]?\d{3,4}|rx[-_ ]?\d{4}|gv-n\d{3,4}|gt[-_ ]?(?:710|730|1030)\b"
+    r"|^(?:3050|3060|3070|3080|3090|4060|4070|4080|4090|5050|5060|5070|5080|5090"
+    r"|6600|6700|6800|6900|7600|7700|7800|7900|9060|9070)(?:ti|xt)?[-_]"
+    r"|^n(?:710|730|1030|3050|3060|4060|5060|5070|5080)|ventus|windforce"
+    r"|^(?:bx807|cm807|at807)|^yd\d[-_]|^yd\d{4}"
+    r"|^(?:kf\d|kvr\d|cm[kgh]\d|f[45]-\d)"
+    r"|^(?:wds\d|wdssd|wdbb|skc\d|snv\d|sa400|sdss|sdsp|sdsn|mz-|ct\d{3,4}[a-z])"
+    r"|(?:^|[-_])(?:[abhxz]\d{3}[eim]?|trx50|wrx80)(?:[-_]|$)"
+    r"|^(?:gp-|ps-|rm\d{3,4}|cx\d{3,4}|hx\d{3,4}|sf\d{3,4}|p\d{3}ss|ud\d{3,4}gm|ae\d{3}pm|tr2s)",
+    re.I,
+)
+
+_NOT_TRACKED = ("laptop", "notebook", "monitor", "external", "portable",
+                "enclosure", "cooler", "keyboard", "mouse", "headphone",
+                "headset", "printer", "projector", "airflow", "-tg-",
+                "case", "chair", "ups", "router", "switch")
+
+# GIST's own prefixes for the Apple products pc-graph does not track:
+# iPhone, iPad, Apple TV and accessories. A Mac SKU carries none of these.
+_NOT_MAC_PREFIX = ("ip-", "ipa", "ipm", "ipp", "key-", "cab-", "case-",
+                   "ic-", "wb-", "penc-", "penp-", "acc-", "adt-", "atv-", "sleeve-")
+
+_MAC_SLUG = re.compile(r"macbook|imac|mac-?mini|mac-?studio")
+_MAC_ACCESSORY = re.compile(
+    r"case|cover|sleeve|charger|adapter|skin|protector|bag|dock|hub|stand|keyboard|cable")
+# Bare Apple part number with a region suffix: MGN63TH/A, MC6T4TH%2FA.
+_APPLE_PART = re.compile(r"^m[a-z0-9]{4}(?:th|zp|za|fe|pa)(?:%2f|[-/])a$")
+
+
+def slug_is_tracked_product(slug: str) -> bool:
+    """True only for a tracked product URL: six components or a Mac.
+
+    Stricter than slug_might_be_part: descriptive part/Mac slugs still
+    pass, SKU-only slugs pass by manufacturer SKU shape, and everything
+    else is refused before its page is ever downloaded. The page itself
+    is still judged by recognize() after reading, so a false positive
+    here costs one read, never a wrong price.
+    """
+    s = slug.lower()
+    if _MAC_SLUG.search(s):
+        return not _MAC_ACCESSORY.search(s)
+    if s.startswith(_NOT_MAC_PREFIX):
+        return False
+    if _APPLE_PART.match(s):
+        return True
+    if any(w in s for w in _NOT_TRACKED):
+        return False
+    if _SKU_COMPONENT.search(s):
+        return True
     return bool(_SLUG_HINT.search(s))
