@@ -317,6 +317,9 @@ shops:
       ssd: https://uae.microless.com/ssd/
       mb: https://uae.microless.com/motherboards/
       psu: https://uae.microless.com/power_supplies/
+      mac:
+        - https://uae.microless.com/laptops/l/?query=macbook
+        - https://uae.microless.com/desktop-pcs/apple/b/l/
     # Verified 2026-11-20: all six category URLs load; dry-run 329 listings,
     # 282 recognised, 0 problems. Category totals: gpu 200, cpu 135, ram 203,
     # ssd 159, mb 371, psu 366 at 24/page. Re-verified 2026-11-21: 1,059
@@ -344,6 +347,7 @@ shops:
       ssd: ssd-solid-state-drive
       mb: motherboard
       psu: psu-power-supply
+      mac: macbook-imac   # collection exists but was empty 2026-12-16; ready when stocked
     # Added 2026-11-27, REPLACING Gear-up (gear-up.me): Gear-up was never
     # validated live — from the validation VM both Fetcher engines are
     # refused at connection level, and its 8 seed URLs were GPU-only.
@@ -435,7 +439,8 @@ shops:
       ssd: https://www.allithypermarket.com.my/collections/internal-ssd
       mb: https://www.allithypermarket.com.my/collections/motherboard
       psu: https://www.allithypermarket.com.my/collections/power-supply
-    detail_categories: [gpu, cpu, ram, ssd, mb, psu]
+      mac: https://www.allithypermarket.com.my/collections/apple
+    detail_categories: [gpu, cpu, ram, ssd, mb, psu, mac]
     max_detail_pages: 60
     # Detail offers must identify their own variant, MYR price and stock.
 
@@ -537,6 +542,11 @@ shops:
       ssd: https://www.bnn.in.th/en/p/computer-hardware-diy/harddisk-and-solid-state-drive-0
       mb: https://www.bnn.in.th/en/p/computer-hardware-diy/mainboard-computer-hardware-diy
       psu: https://www.bnn.in.th/en/p/computer-hardware-diy/case-and-power-supply-0
+      mac:
+        - https://www.bnn.in.th/en/p?q=Macbook
+        - https://www.bnn.in.th/en/p?q=Mac+mini
+        - https://www.bnn.in.th/en/p?q=iMac
+        - https://www.bnn.in.th/en/p?q=Mac+Studio
     # Added 2026-11-27. Thailand's biggest IT chain; all 6 category URLs
     # verified live 2026-11-27 from this VM (24 products/page, ฿ prices,
     # English "Out of stock" markers; GPU page 1: 24 products, 18 in stock

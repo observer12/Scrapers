@@ -26,3 +26,15 @@ def test_techland_still_reads_its_sitemap():
     _, shops = config.load()
     assert shops["techland"]["method"] == "sitemap"
     assert shops["techland"]["sitemap"] == "https://www.techlandbd.com/sitemap.xml"
+
+
+def test_regional_shops_that_sell_macs_collect_them():
+    # Audit 2026-12-16: no regional shop listed a mac category, so MacBook/
+    # iMac/Mac mini/Mac Studio prices only ever came from BD + Amazon.
+    # Microless, Arab Gamers, ALL IT and Banana sell Macs; the rest of the
+    # regional shops sell none (accessories only) or read sitemaps whose
+    # slug filter already passes Mac pages.
+    _, shops = config.load()
+    for shop_id in ("microless", "arabgamers", "allit", "banana"):
+        assert shops[shop_id]["categories"].get("mac"), shop_id
+    assert "mac" in shops["allit"]["detail_categories"]
