@@ -95,9 +95,9 @@ def _uae_shops() -> dict:
 def test_uae_snippet_loads_as_valid_shop_config():
     """Verify UAE shop settings and each configured runner."""
     shops = _uae_shops()
-    assert set(shops) == {"microless", "arabgamers", "anigma"}
+    assert set(shops) == {"microless", "arabgamers", "anigma", "gearup"}  # anigma + gearup added 2026-12-16
     assert set(shops["microless"]["categories"]) == {
-        "gpu", "cpu", "ram", "ssd", "mb", "psu"}
+        "gpu", "cpu", "ram", "ssd", "mb", "psu", "mac"}  # mac added 2026-12-16
     assert shops["microless"]["categories"]["gpu"] == \
         "https://uae.microless.com/graphic_cards/"
     assert shops["microless"]["categories"]["ssd"] == \
@@ -105,7 +105,7 @@ def test_uae_snippet_loads_as_valid_shop_config():
     # Arab Gamers (Dubai Shopify shop, verified live 2026-11-27): the six
     # collection handles from /collections.json.
     assert set(shops["arabgamers"]["categories"]) == {
-        "gpu", "cpu", "ram", "ssd", "mb", "psu"}
+        "gpu", "cpu", "ram", "ssd", "mb", "psu", "mac"}  # mac added 2026-12-16
     assert shops["arabgamers"]["categories"] == {
         "gpu": "graphics-cards",
         "cpu": "processor-cpu",
@@ -113,6 +113,7 @@ def test_uae_snippet_loads_as_valid_shop_config():
         "ssd": "ssd-solid-state-drive",
         "mb": "motherboard",
         "psu": "psu-power-supply",
+        "mac": "macbook-imac",
     }
 
 
@@ -121,11 +122,14 @@ def test_uae_snippet_passes_config_validation(tmp_path):
     (tmp_path / "config" / "shops.yaml").write_text(
         yaml.safe_dump({"shops": _uae_shops()}), encoding="utf-8")
     _, shops = config.load(tmp_path)
-    micro, arab, anigma = shops["microless"], shops["arabgamers"], shops["anigma"]
+    micro, arab, anigma, gear = (shops["microless"], shops["arabgamers"],
+                                 shops["anigma"], shops["gearup"])
     assert (micro["method"], micro["region"], micro["currency"], micro["runner"]) == \
         ("listing", "ae", "AED", "home")
     assert (arab["method"], arab["region"], arab["currency"], arab["runner"]) == \
         ("shopify", "ae", "AED", "github")
+    assert (gear["method"], gear["region"], gear["currency"], gear["runner"]) == \
+        ("listing", "ae", "AED", "home")  # VM gets 403; home run settles it
     # Anigma joined 2026-12-16 (Shopify feed, verified live that day).
     assert (anigma["method"], anigma["region"], anigma["currency"], anigma["runner"]) == \
         ("shopify", "ae", "AED", "github")
