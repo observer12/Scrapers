@@ -24,7 +24,8 @@ from bs4 import BeautifulSoup
 
 from .http import Blocked, FetchError, Fetcher
 from .match import slug_text
-from .models import CATEGORIES, Model, guess_category, mac_warranty, recognize, slug_might_be_part, used_evidence
+from .models import (CATEGORIES, TRACKED_SITEMAP_CATEGORIES, Model, guess_category, mac_warranty,
+                     recognize, slug_is_tracked_product, slug_might_be_part, used_evidence)
 from .parse import (allit_offers, extract_amazon, extract_listings, extract_product_page, extract_variants, page_text,
                     sitemap_locations)
 from .store import Store
@@ -39,7 +40,7 @@ STABLE_PRICE_DAYS = 7        # in stock at the same price for this long ...
 STABLE_RECHECK_DAYS = 2      # ... is read every other day (its last price still counts meanwhile)
 OUT_OF_STOCK_RECHECK = ((14, 3), (60, 10), (1e9, 30))   # out of stock < 14 days: every 3 days, etc.
 UNKNOWN_OUT_OF_STOCK_RECHECK = 10   # pages from before "o" was recorded
-PART_FILTER_VERSION = 4      # raise when slug_might_be_part changes, so sitemaps are filtered again
+PART_FILTER_VERSION = 5      # raise when the slug part filters change, so sitemaps are filtered again
 
 
 @dataclass
@@ -358,14 +359,15 @@ def _part_urls(shop_id: str, shop: dict, fetcher: Fetcher, store: Store, result:
     except Exception as exc:
         result.errors.append(f"sitemap: {exc}")
         return cache.get("parts", [])
-    if shop.get("sitemap_all_products"):
+    if shop.get("sitemap_tracked_only"):
         # SKU-only product URLs (GIST: /product/GV-N5080GAMING-OC-16GD,
         # /product/BX8071514400F) carry no part word for the slug filter,
-        # so read every product page in rotation instead, the Ryans way.
-        # Part-looking SKUs first, so the first rotation days already
-        # yield prices instead of reading alphabetical non-parts.
-        parts = sorted({u for u, _ in entries if "/product/" in u},
-                       key=lambda u: (not slug_might_be_part(slug_text(u)), u))
+        # but reading every product page would spend most reads on
+        # notebooks, monitors, cases and printers. Keep only what
+        # pc-graph tracks (GPU/CPU/RAM/SSD/motherboard/PSU + Macs),
+        # recognised by manufacturer SKU shape; nothing else is read.
+        parts = sorted({u for u, _ in entries
+                        if "/product/" in u and slug_is_tracked_product(slug_text(u))})
     else:
         parts = sorted({u for u, _ in entries if slug_might_be_part(slug_text(u))})
     log(shop_id, f"sitemap: {len(entries)} URLs, {len(parts)} look like parts")
@@ -467,6 +469,9 @@ def run_sitemap(shop_id: str, shop: dict, fetcher: Fetcher, store: Store, result
         hint = _slug_hint(slug)
         model = (recognize(title) or recognize(f"{title} {slug.replace('-', ' ')}")
                  or (recognize(title, hint) if hint else None))
+        if shop.get("sitemap_tracked_only") and model is not None \
+                and model.category not in TRACKED_SITEMAP_CATEGORIES:
+            model = None        # tracked categories only
         extra = ""
         if model is None and re.search(r"\b(?:macbook|imac|mac mini|mac studio)\b", title, re.I):
             extra = page_text(html, title, 700)         # Macs: the configuration is in the key features
@@ -498,12 +503,16 @@ def run_sitemap(shop_id: str, shop: dict, fetcher: Fetcher, store: Store, result
             model = (recognize(v["t"]) or recognize(f"{v['t']} {slug.replace('-', ' ')}")
                      or (recognize(v["t"], hint) if hint else None)
                      or (recognize(f"{v['t']} {v['x']}") if v.get("x") else None))
+            if shop.get("sitemap_tracked_only") and model is not None \
+                    and model.category not in TRACKED_SITEMAP_CATEGORIES:
+                model = None
             if model:
                 note = mac_warranty(f"{v['t']} {v.get('x', '')}") if model.category == "mac" else None
                 observed_at = datetime.fromisoformat(v["c"]).astimezone(DHAKA).isoformat(timespec="seconds")
                 result.items.append(Item(v["t"], u, float(v["p"]), bool(v.get("s")), model,
                                          note=v.get("note") or note, observed_at=observed_at))
-    result.complete.update(CATEGORIES)
+    result.complete.update(TRACKED_SITEMAP_CATEGORIES
+                           if shop.get("sitemap_tracked_only") else CATEGORIES)
     log(shop_id, f"{len(result.items)} part pages with a price")
 
 

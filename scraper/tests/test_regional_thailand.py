@@ -16,6 +16,7 @@ import yaml
 
 from pcgraph import config
 from pcgraph.http import Blocked, FetchError
+from pcgraph.models import slug_is_tracked_product
 from pcgraph.parse import extract_product_page, parse_price_text, sitemap_locations
 from pcgraph.regional_thailand import (
     advice_online_only,
@@ -119,12 +120,16 @@ def test_thailand_snippet_loads_as_both_shop_configs(tmp_path):
         "https://www.bnn.in.th/en/p/computer-hardware-diy/case-and-power-supply-0"
     assert shops["banana"]["max_pages"] == 8  # GPU pagination verified to page 8
     # GIST Store: Ryans method from 2026-12-15 - product pages from the
-    # sitemap (listings cap at 48 links/category), SKU-only URLs read in
-    # rotation, unconfirmed-price pages dropped by its parser.
+    # sitemap (listings cap at 48 links/category, ?page= robots-blocked),
+    # but only what pc-graph tracks: 512 useful components (GPU 42,
+    # CPU 51, RAM 90, SSD 65, motherboard 215, PSU 49, live 2026-12-16)
+    # plus Macs (none listed at GIST today) of 6,291 sitemap URLs,
+    # recognised by SKU shape. Unconfirmed-price pages dropped.
     assert shops["gist"]["method"] == "sitemap"
     assert shops["gist"]["sitemap"] == "https://store.gist.co.th/sitemap.xml"
-    assert shops["gist"]["pages_per_day"] == 1200
-    assert shops["gist"]["sitemap_all_products"] is True
+    assert shops["gist"]["pages_per_day"] == 600
+    assert shops["gist"]["sitemap_tracked_only"] is True
+    assert "sitemap_all_products" not in shops["gist"]
     assert shops["gist"]["product_parser"] == "gist"
     assert shops["gist"]["require_stock"] is True
     for key in ("categories", "page_param", "max_pages"):
@@ -301,6 +306,46 @@ def test_gist_listing_thai_out_of_stock_pill_and_price_on_request(tmp_path):
     assert not oos.in_stock  # สินค้าหมด pill on the card
     assert oos.model is not None and oos.model.key == "rtx-5070-12gb"
     assert not any("5090" in it.title for it in res.items)  # price on request: no item
+
+
+@pytest.mark.parametrize("sku", [
+    # GPU / CPU / RAM / SSD / motherboard / PSU SKUs seen live on the six
+    # GIST category pages, 2026-12-16 (SKU-only product URLs).
+    "GV-N5080GAMING-OC-16GD", "RX9070XT-CL-16G", "5080-16G-VENTUS-3X-OC",
+    "ROG-STRIX-RTX5070TI-O16G-GM", "GV-N710D3-2GL", "GT1030-SL-2G-BRK",
+    "N30502-06D6-1880VA60", "BX8071514400F", "CM8071504820817",
+    "YD7-7800X3D910", "YD5-5600GT1488BOX", "AT8076806415",
+    "KF560C36BBE2K2-32", "CMK64GX5M2D6000Z40", "KVR56S46BS8-16",
+    "WDS200T2X0E", "SKC3000S_1024G", "SNV3S_1000G", "SDSSDA-250G-G28",
+    "PRO-B850M-P-WIFI", "GA_B550M_K_WF6E_1.2", "H610M-COMBO",
+    "PRIME-B760-PLUS-D4", "MAG-X870E-GAMING-PLUS-MAX-WIFI", "GA_TRX50_AI_TOP_1.1_2B",
+    "GP-P550SS", "RM750E_7Y-2025", "PS-TRS-0650NNSAWE-H", "CX650-GOLD-WH",
+    "HX1500I_2025", "SF1000_7Y",
+    # Macs (Jolly, 2026-12-16): bare Apple part numbers and descriptive
+    # slugs. GIST lists no Mac computers today, so these guard the day
+    # one appears.
+    "MGN63TH-A", "MC6T4TH%2FA", "macbook-air-m5-13-inch",
+    "mac-mini-m4-16gb-256gb", "imac-24-inch-m4",
+])
+def test_gist_tracked_skus_are_read(sku):
+    assert slug_is_tracked_product(sku)
+
+
+@pytest.mark.parametrize("sku", [
+    # Everything else in the 6,291-URL sitemap: never downloaded.
+    "3500X-TG-BK", "5000D-AIRFLOW-BK", "4000D-AIRFLOW-TG-WH",   # cases
+    "27E1N1100D%2F67", "241V8LB%2F67",                          # monitors
+    "3YM76AA", "20N3XC0", "4X40T84059",                         # notebooks
+    "0693C002PH-BH-7",                                          # printer
+    "WD10EZEX", "ST1000DM010",                                  # HDDs (not tracked)
+    "IPA7-MC9X4TH%2FA", "IPM7-MXN63TH%2FA",                     # iPad
+    "IP-15-128GB_BL_-MTP43ZP%2FA", "IPP11M5-ME2T4TH%2FA",       # iPhone / iPad Pro
+    "KEY-MXK73TH%2FA", "CAB-MW2R3ZA%2FA", "CASE-MW983FE%2FA",   # Apple accessories
+    "macbook-air-case-13-inch", "sleeve-mbp14-stm",             # Mac accessories
+    "1VV22A", "0B36039",                                        # accessories
+])
+def test_gist_untracked_skus_are_never_read(sku):
+    assert not slug_is_tracked_product(sku)
 
 
 def test_gist_unconfirmed_price_page_yields_no_item():
