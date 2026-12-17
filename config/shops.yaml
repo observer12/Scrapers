@@ -17,10 +17,13 @@
 #   shopify  - read a Shopify shop's public products.json feed, one collection per category
 #              (Vii PC, Arab Gamers, Dynacore, Anigma); a category may instead be
 #              {handle, product_types} to read one tracked type out of a mixed
-#              collection (Brightstar)
+#              collection (Brightstar), or a list of handles when the shop splits
+#              a category across collections with no parent (Dotatech)
 #
 # Optional per shop:  engine: browser  -> connect the way Chrome does (free curl_cffi
 # library). Use it for shops that answer "403 Forbidden" to the normal engine.
+# Optional per shop:  user_agent: "..."  -> read that shop under its own identity
+# (Compute And More serves full pages to an identified tracker, a JS shell to a browser).
 #
 # Set additional_source_urls per shop for any other trusted HTTP(S) source host it uses.
 # You rarely need to edit this file. If a shop changes its website and stops
@@ -626,6 +629,54 @@ shops:
     # are rejected by recognize(). No Macs: the laptop collection (151
     # products) holds no MacBook/iMac/Mac mini/Mac Studio.
 
+  dotatech:
+    require_stock: true
+    name: Dotatech
+    region: my
+    currency: MYR
+    home: https://www.dotatech.com.my
+    runner: github
+    method: shopify
+    max_pages: 2   # biggest collection (motherboard, 180) fits one 250 feed page
+    categories:
+      # No parent graphics-card/CPU/SSD collection: cards are split by
+      # chip series, CPUs by maker, SSDs by form factor. Only the tracked
+      # collections are read; a product in two of them is recorded once.
+      gpu:
+        - amd-graphic-card
+        - intel-gpu
+        - nvidia-geforce-gtx-10-series
+        - nvidia-geforce-gtx-16-series
+        - nvidia-geforce-rtx-30-series
+        - nvidia-rtx-5050
+        - nvidia-rtx-5060
+        - nvidia-rtx-5060-ti
+        - nvidia-rtx-5070
+        - nvidia-rtx5070-ti
+        - nvidia-rtx-5080
+        - nvidia-rtx-5090
+        - rtx2000
+        - rtx-4000
+        - rtx-5000
+        - rtx-6000
+        - asus-ai-gpu
+      cpu: [amd-cpu, intel-cpu]
+      ram: ram
+      ssd: [ssd-nvme, ssd-sata]
+      mb: motherboard
+      psu: power-supply-unit
+    # Added 2026-12-17 (MY/TH next shops). Malaysian Shopify shop;
+    # robots.txt allows /collections/ and /products/. Verified live that
+    # day from the VM with the production identity: collections gpu 198
+    # products across the series lists, cpu 41, ram 98, ssd 116, mb 180,
+    # psu 74; dry run 963 listings, 904 recognised, 764 in-stock priced
+    # (gpu 152, cpu 34, ram 103, ssd 202, mb 166, psu 107 after variant
+    # expansion), 0 errors. Capacity/wattage often lives only in the
+    # variant name — run_shopify prices each variant model separately.
+    # No Macs: the laptop collection (8 products) holds no Apple Mac.
+    # GitHub-runner IP acceptance is unverified — the first live run
+    # settles it; the shop counts only after priced listings there.
+
   idealtech:
     require_stock: true
     name: Ideal Tech
@@ -798,6 +849,65 @@ shops:
     # yield is claimed; the residential home runner's first run settles
     # whether it delivers. Macs are searched in the weekly rotation
     # only - no Mac range was verified.
+
+  computeandmore:
+    require_stock: true
+    name: Compute And More
+    region: th
+    currency: THB
+    home: https://computeandmore.com/
+    runner: github
+    method: listing
+    page_param: page
+    max_pages: 13   # gpu is the deepest category (407 products, 13 pages)
+    # The site serves its full server-rendered category pages to an
+    # identified tracker and a JS shell to a browser identity, so this
+    # shop is read as what we are (robots.txt: Allow / for *).
+    user_agent: "pc-graph-tracker/1.0 (+https://techtrapy.com)"
+    categories:
+      gpu: https://computeandmore.com/categories/components-diy/graphic-card
+      cpu: https://computeandmore.com/categories/components-diy/cpu
+      ram: https://computeandmore.com/categories/components-diy/ram
+      ssd: https://computeandmore.com/categories/components-diy/solid-state-drive-ssd
+      mb: https://computeandmore.com/categories/components-diy/mainboard
+      psu: https://computeandmore.com/categories/components-diy/power-supply
+    # Added 2026-12-17 (MY/TH next shops). Only the six tracked
+    # component categories are read, nothing else. Verified live that
+    # day from the VM: category totals gpu 407, cpu 81, ram 333, ssd
+    # 170, mb 319, psu 281; dry run 1,089 listings, 947 recognised, 946
+    # in-stock priced (gpu 120, cpu 69, ram 103, ssd 84, mb 295, psu
+    # 275). Pages past the last answer 404, which the listing reader
+    # now treats as the end of the category. The SSD category mixes
+    # enclosures and portable drives, rejected by recognize(). No
+    # Macs: there is no Apple/Mac category (notebooks are Windows).
+    # GitHub-runner IP acceptance is unverified — the first live run
+    # settles it; the shop counts only after priced listings there.
+
+  itcity:
+    require_stock: true
+    name: IT City
+    region: th
+    currency: THB
+    home: https://www.itcity.in.th/
+    runner: github
+    method: sitemap
+    sitemap: https://www.itcity.in.th/sitemap.xml
+    pages_per_day: 250   # 166 part-like URLs in the product sitemap
+    product_parser: itcity
+    # Added 2026-12-17 (MY/TH next shops). itcity.co.th is the corporate
+    # site; the shop is itcity.in.th (robots.txt allows product pages).
+    # Category pages are a JS shell with no prices, so discovery is the
+    # sitemap: 2,096 product URLs, 166 look like parts (whole-PC
+    # "Comset" bundles are refused at discovery), 83 recognised from
+    # the slug alone (gpu 40, cpu 19, ssd 15, mb 6, psu 2, ram 1) —
+    # a thin online range, read in full each day. Product pages print
+    # the website price, then the saving, then the normal price; the
+    # generic reader records the saving, so product_parser: itcity
+    # takes the labelled website price only (online-only) and yields
+    # nothing when the label is absent. No Macs in the product sitemap
+    # today, despite an apple/mac category; one is read the moment it
+    # appears. GitHub-runner IP acceptance is unverified — the first
+    # live run settles it; the shop counts only after priced listings.
 
   # ---- shops from the first PC Graph (Feb - Jul 2026). Their old prices stay on the charts.
   potakait:

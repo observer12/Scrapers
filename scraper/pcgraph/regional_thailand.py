@@ -67,6 +67,7 @@ __all__ = [
     "advice_online_only",
     "extract_advice_product_page",
     "extract_gist_product_page",
+    "extract_itcity_product_page",
     "extract_jib_product_page",
     "extract_product_page_for_shop",
     "jib_visible_price_is_na",
@@ -193,10 +194,53 @@ def extract_gist_product_page(html: str,
     return page
 
 
+# ------------------------------------------------------------------- IT City
+
+# IT City (itcity.in.th) prints the website price, then the amount saved
+# (ประหยัด ฿1,090), then the normal price (ราคาปกติ ฿17,990) and a monthly
+# installment. The generic reader takes the smallest figure near the
+# title, so it records the saving as the price (live 2026-12-17: an
+# RTX 5060 at ฿16,900 read as ฿1,090). The website price is the figure
+# right after "ราคาหน้าเว็บไซต์เท่านั้น" ("website price only"); a page
+# without that label yields no item rather than a guessed price.
+_ITCITY_WEBSITE_PRICE = re.compile(
+    r"ราคาหน้าเว็บไซต์เท่านั้น!?\s*฿\s*([\d,]+(?:\.\d+)?)")
+_ITCITY_OUT_OF_STOCK = "สินค้าหมด"   # "product out of stock"
+
+
+def extract_itcity_product_page(html: str,
+                                currency_hint: str | None = "THB",
+                                require_stock: bool = False) -> ProductPage | None:
+    """IT City product page: the labelled website price, or None.
+
+    In stock unless the page says สินค้าหมด (out of stock) — that phrase
+    appears on out-of-stock pages and not on in-stock ones (verified
+    live 2026-12-17). The price is website-only, so items carry
+    note="online-only" like Advice.
+    """
+    soup = BeautifulSoup(html, "lxml")
+    for junk in soup(["script", "style", "noscript", "svg"]):
+        junk.decompose()
+    text = re.sub(r"\s+", " ", soup.get_text(" "))
+    match = _ITCITY_WEBSITE_PRICE.search(text)
+    if not match:
+        return None
+    try:
+        price = float(match.group(1).replace(",", ""))
+    except ValueError:
+        return None
+    if not math.isfinite(price) or price <= 0:
+        return None
+    page = extract_product_page(html, currency_hint=currency_hint)
+    return ProductPage(name=page.name, price=price,
+                       in_stock=_ITCITY_OUT_OF_STOCK not in text,
+                       source="visible", note="online-only")
+
+
 # ------------------------------------------------------------------- dispatch
 
 EXTRACTORS = {"jib": extract_jib_product_page, "advice": extract_advice_product_page,
-              "gist": extract_gist_product_page}
+              "gist": extract_gist_product_page, "itcity": extract_itcity_product_page}
 
 
 def extract_product_page_for_shop(shop: dict, html: str, require_stock: bool = False) -> ProductPage | None:
@@ -218,6 +262,9 @@ def extract_product_page_for_shop(shop: dict, html: str, require_stock: bool = F
     if parser == "gist":
         return extract_gist_product_page(html, currency_hint=shop.get("currency"),
                                          require_stock=require_stock)
+    if parser == "itcity":
+        return extract_itcity_product_page(html, currency_hint=shop.get("currency"),
+                                           require_stock=require_stock)
     if parser in EXTRACTORS:
         return EXTRACTORS[parser](html, currency_hint=shop.get("currency"))
     return extract_product_page(html, currency_hint=shop.get("currency"), require_stock=require_stock)

@@ -86,12 +86,15 @@ def test_thailand_snippet_loads_as_both_shop_configs(tmp_path):
     """The delivered snippet is valid shops.yaml content for jib + advice +
     banana + gist."""
     snippet, raw = _thailand_shops()
-    assert set(snippet) == {"jib", "advice", "banana", "gist", "ihavecpu"}  # ihavecpu backup, 2026-12-16
+    # ihavecpu backup 2026-12-16; computeandmore + itcity 2026-12-17
+    assert set(snippet) == {"jib", "advice", "banana", "gist", "ihavecpu",
+                            "computeandmore", "itcity"}
     (tmp_path / "config").mkdir()
     (tmp_path / "config" / "shops.yaml").write_text(
         yaml.safe_dump({"user_agent": "test", "shops": snippet}), encoding="utf-8")
     _, shops = config.load(tmp_path)
-    for shop_id in ("jib", "advice", "banana", "gist", "ihavecpu"):
+    for shop_id in ("jib", "advice", "banana", "gist", "ihavecpu",
+                    "computeandmore", "itcity"):
         shop = shops[shop_id]
         assert shop["region"] == "th" and shop["currency"] == "THB"
     assert shops["jib"]["runner"] == shops["gist"]["runner"] == "github"
@@ -114,7 +117,7 @@ def test_thailand_snippet_loads_as_both_shop_configs(tmp_path):
     assert shops["banana"]["require_stock"] is True
     assert shops["banana"]["page_param"] == "page"
     assert set(shops["banana"]["categories"]) == {
-        "gpu", "cpu", "ram", "ssd", "mb", "psu"}
+        "gpu", "cpu", "ram", "ssd", "mb", "psu", "mac"}  # Macs added #20
     assert shops["banana"]["categories"]["gpu"] == \
         "https://www.bnn.in.th/en/p/computer-hardware-diy/computer-hardware-diy-0/graphic-card-0"
     assert shops["banana"]["categories"]["psu"] == \

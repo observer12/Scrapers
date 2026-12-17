@@ -167,6 +167,14 @@ def _read_category(shop_id: str, shop: dict, fetcher: Fetcher, result: ShopResul
                                      require_stock=bool(shop.get("require_stock")))
         except Blocked:
             break
+        except FetchError as exc:
+            if exc.status == 404 and page > 1:
+                # Past the last page (Compute And More answers 404 there,
+                # not an empty page): the category was read in full.
+                finished = True
+                break
+            result.errors.append(f"{category} page {page}: {exc}")
+            break
         except Exception as exc:
             result.errors.append(f"{category} page {page}: {exc}")
             break
@@ -768,6 +776,11 @@ def run_shopify(shop_id: str, shop: dict, fetcher: Fetcher, result: ShopResult) 
     gpu: {handle: pc-components, product_types: [Graphic Card]} — only the
     tracked types are read, everything else in the collection is ignored,
     and the shared feed is fetched once however many categories use it.
+
+    A category may also be a list of handles (Dotatech splits graphics
+    cards by chip series, CPUs by maker and SSDs by form factor, with no
+    parent collection): every listed collection is read, and a product
+    appearing in two of them is recorded once.
     """
     base = shop["home"].rstrip("/")
     feed_cache: dict[str, tuple[list | None, str | None]] = {}
@@ -775,72 +788,84 @@ def run_shopify(shop_id: str, shop: dict, fetcher: Fetcher, result: ShopResult) 
         entry = shop.get("categories", {}).get(category)
         if not entry:
             continue
-        if isinstance(entry, dict):
-            handle = entry.get("handle") or ""
-            product_types = {str(t).strip().lower() for t in entry.get("product_types") or []}
-        else:
-            handle, product_types = str(entry), set()
-        if not handle:
-            continue
+        entries = entry if isinstance(entry, list) else [entry]
         count = 0
-        read_ok = False
-        for page in range(1, int(shop.get("max_pages", 10)) + 1):
-            url = f"{base}/collections/{handle}/products.json?limit=250&page={page}"
-            if url not in feed_cache:
-                try:
-                    data = json.loads(fetcher.get(url))
-                    feed_cache[url] = (data.get("products") or [], None)
-                    result.pages_read += 1
-                except Exception as exc:
-                    feed_cache[url] = (None, str(exc))
-            products, error = feed_cache[url]
-            if error is not None or products is None:
-                result.errors.append(f"{category} page {page}: {error}")
-                break
-            read_ok = True
-            for p in products:
-                if product_types and str(p.get("product_type") or "").strip().lower() not in product_types:
-                    continue
-                title = (p.get("title") or "").strip()
-                if not title:
-                    continue
-                # Group the variants by the model each one is, so a capacity
-                # variant is never priced as a different model.
-                groups: dict[str, dict] = {}
-                for v in p.get("variants") or []:
+        read_ok = True
+        seen_products: set[str] = set()
+        for sub in entries:
+            if isinstance(sub, dict):
+                handle = sub.get("handle") or ""
+                product_types = {str(t).strip().lower() for t in sub.get("product_types") or []}
+            else:
+                handle, product_types = str(sub), set()
+            if not handle:
+                read_ok = False
+                continue
+            handle_ok = False
+            for page in range(1, int(shop.get("max_pages", 10)) + 1):
+                url = f"{base}/collections/{handle}/products.json?limit=250&page={page}"
+                if url not in feed_cache:
                     try:
-                        price = float(str(v.get("price")).replace(",", ""))
-                    except (TypeError, ValueError):
+                        data = json.loads(fetcher.get(url))
+                        feed_cache[url] = (data.get("products") or [], None)
+                        result.pages_read += 1
+                    except Exception as exc:
+                        feed_cache[url] = (None, str(exc))
+                products, error = feed_cache[url]
+                if error is not None or products is None:
+                    result.errors.append(f"{category} {handle} page {page}: {error}")
+                    break
+                handle_ok = True
+                for p in products:
+                    if product_types and str(p.get("product_type") or "").strip().lower() not in product_types:
                         continue
-                    if price <= 0:
+                    title = (p.get("title") or "").strip()
+                    if not title:
                         continue
-                    variant_title = str(v.get("title") or "").strip()
-                    model = _shopify_variant_model(title, variant_title, category)
-                    key = model.key if model else ""
-                    group = groups.setdefault(key, {"model": model, "pairs": []})
-                    group["pairs"].append((price, bool(v.get("available")), variant_title))
-                if not groups:
-                    continue
-                # Handles can hold non-ASCII (Vii PC has a ™ in one); quote it.
-                url_p = base + "/products/" + quote(str(p.get("handle") or ""), safe="-")
-                title_model = recognize(title, category)
-                for group in groups.values():
-                    pairs = group["pairs"]
-                    live = [(price, vt) for price, ok, vt in pairs if ok]
-                    price, variant_title = min(live) if live else min(
-                        (price, vt) for price, _ok, vt in pairs)
-                    model = group["model"]
-                    shown = title
-                    if (model and variant_title
-                            and variant_title.lower() not in ("default", "default title")
-                            and (len(groups) > 1 or title_model is None
-                                 or model.key != title_model.key)):
-                        shown = f"{title} ({variant_title})"
-                    result.items.append(Item(shown, url_p, price, bool(live), model))
-                    _seen(result, category, shown, url_p, price, bool(live), model)
-                    count += 1
-            if len(products) < 250:
-                break
+                    # A product in two listed collections (Dotatech's
+                    # series collections overlap the maker ones) counts once.
+                    product_key = str(p.get("handle") or p.get("id") or title)
+                    if product_key in seen_products:
+                        continue
+                    seen_products.add(product_key)
+                    # Group the variants by the model each one is, so a capacity
+                    # variant is never priced as a different model.
+                    groups: dict[str, dict] = {}
+                    for v in p.get("variants") or []:
+                        try:
+                            price = float(str(v.get("price")).replace(",", ""))
+                        except (TypeError, ValueError):
+                            continue
+                        if price <= 0:
+                            continue
+                        variant_title = str(v.get("title") or "").strip()
+                        model = _shopify_variant_model(title, variant_title, category)
+                        key = model.key if model else ""
+                        group = groups.setdefault(key, {"model": model, "pairs": []})
+                        group["pairs"].append((price, bool(v.get("available")), variant_title))
+                    if not groups:
+                        continue
+                    # Handles can hold non-ASCII (Vii PC has a ™ in one); quote it.
+                    url_p = base + "/products/" + quote(str(p.get("handle") or ""), safe="-")
+                    title_model = recognize(title, category)
+                    for group in groups.values():
+                        pairs = group["pairs"]
+                        live = [(price, vt) for price, ok, vt in pairs if ok]
+                        price, variant_title = min(live) if live else min(
+                            (price, vt) for price, _ok, vt in pairs)
+                        model = group["model"]
+                        shown = title
+                        if (model and variant_title
+                                and variant_title.lower() not in ("default", "default title")
+                                and (len(groups) > 1 or title_model is None
+                                     or model.key != title_model.key)):
+                            shown = f"{title} ({variant_title})"
+                        result.items.append(Item(shown, url_p, price, bool(live), model))
+                        _seen(result, category, shown, url_p, price, bool(live), model)
+                        count += 1
+                if len(products) < 250:
+                    break
+            read_ok = read_ok and handle_ok
         log(shop_id, f"{category}: {count} products")
         if read_ok:
             result.complete.add(category)
