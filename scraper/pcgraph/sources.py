@@ -40,7 +40,7 @@ STABLE_PRICE_DAYS = 7        # in stock at the same price for this long ...
 STABLE_RECHECK_DAYS = 2      # ... is read every other day (its last price still counts meanwhile)
 OUT_OF_STOCK_RECHECK = ((14, 3), (60, 10), (1e9, 30))   # out of stock < 14 days: every 3 days, etc.
 UNKNOWN_OUT_OF_STOCK_RECHECK = 10   # pages from before "o" was recorded
-PART_FILTER_VERSION = 5      # raise when the slug part filters change, so sitemaps are filtered again
+PART_FILTER_VERSION = 6      # raise when the slug part filters change, so sitemaps are filtered again
 
 
 @dataclass
@@ -107,17 +107,20 @@ def read_details(shop: dict, fetcher: Fetcher, result: ShopResult, listings: lis
     each product's page: its key features, or its list of configurations with their own prices."""
     count = 0
     for l in listings[: int(shop.get("max_detail_pages", 60))]:
+        # CDW listing links carry a ?pfm= tracking query its robots.txt
+        # disallows; shops that opt in are read (and recorded) clean.
+        url = l.url.split("?", 1)[0] if shop.get("detail_strip_query") else l.url
         try:
-            html = fetcher.get(l.url)
+            html = fetcher.get(url)
         except Exception as exc:
-            result.errors.append(f"{l.url}: {exc}")
+            result.errors.append(f"{url}: {exc}")
             continue
         result.pages_read += 1
         if shop.get("product_parser") == "allit":
             for title, price, ok in allit_offers(html):
                 model = recognize(title, category)
-                result.items.append(Item(title, l.url, price, ok, model))
-                _seen(result, category, title, l.url, price, ok, model)
+                result.items.append(Item(title, url, price, ok, model))
+                _seen(result, category, title, url, price, ok, model)
                 count += 1
             continue
         page = extract_product_page(html, currency_hint=shop.get("currency"))
@@ -133,8 +136,8 @@ def read_details(shop: dict, fetcher: Fetcher, result: ShopResult, listings: lis
                 title = f"{title} ({model.name.split()[-1]})"      # show the configuration it was read as
             # a page listing configurations names every option ("CN", "Regular"): judge each by its own words
             note = mac_warranty(title if variants else f"{title} {snippet}") or shop.get("warranty")
-            result.items.append(Item(title, l.url, float(price or 0), ok and bool(price), model, note=note))
-            _seen(result, category, title, l.url, price, ok, model)
+            result.items.append(Item(title, url, float(price or 0), ok and bool(price), model, note=note))
+            _seen(result, category, title, url, price, ok, model)
             count += 1
     return count
 

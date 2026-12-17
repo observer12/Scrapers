@@ -1041,6 +1041,10 @@ def slug_might_be_part(slug: str) -> bool:
     s = slug.lower()
     if re.search(r"macbook|imac|mac-?mini|mac-?studio", s) and not re.search(r"case|cover|sleeve|charger|adapter|skin|protector|bag|dock|hub|stand|keyboard|cable", s):
         return True
+    # "processor without cooler" is a CPU, not a cooler (Central
+    # Computers lists every boxed Ryzen that way; 19 of its 67 Ryzen
+    # processor URLs were being dropped by the cooler exclusion).
+    s = re.sub(r"without-?cooler|no-?cooler", "", s)
     if any(w in s for w in ("laptop", "notebook", "monitor", "-pc-", "desktop-pc", "external",
                             "portable", "enclosure", "cooler", "keyboard", "mouse", "headphone")):
         return False
