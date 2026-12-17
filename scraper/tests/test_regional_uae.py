@@ -96,7 +96,7 @@ def test_uae_snippet_loads_as_valid_shop_config():
     """Verify UAE shop settings and each configured runner."""
     shops = _uae_shops()
     assert set(shops) == {"microless", "arabgamers", "anigma", "gearup",
-                          "gccgamingpc"}  # anigma/gearup/gcc added 2026-12-16
+                          "gccgamingpc", "pcdubai"}  # pcdubai added 2026-12-17
     assert set(shops["microless"]["categories"]) == {
         "gpu", "cpu", "ram", "ssd", "mb", "psu", "mac"}  # mac added 2026-12-16
     assert shops["microless"]["categories"]["gpu"] == \

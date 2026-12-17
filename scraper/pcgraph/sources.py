@@ -729,8 +729,14 @@ def run_products(shop_id: str, shop: dict, fetcher: Fetcher, result: ShopResult)
 
 
 _SHOPIFY_CAPACITY_LIST = re.compile(
-    r"\[[^\]]*/[^\]]*\]|(?:\b\d+(?:\.\d+)?\s*(?:GB|TB|W)\b\s*/\s*)+\d+(?:\.\d+)?\s*(?:GB|TB|W)\b",
+    r"\[[^\]]*/[^\]]*\]|(?:\b\d+(?:\.\d+)?\s*(?:GB|TB|W)\b\s*[/|]\s*)+\d+(?:\.\d+)?\s*(?:GB|TB|W)\b",
     re.I)
+
+# Bare Ryzen model numbers as tray-CPU variant names ("7800X3D Tray CPU"
+# under a title that only says "AMD Ryzen AM5 Socket Tray CPU"): the tier
+# follows the model's last three digits (x400-x699 Ryzen 5, x700-x899
+# Ryzen 7, x900+ Ryzen 9 -- 5600/5700/5950, 7600/7800/7950, 9600/9800/9950).
+_BARE_RYZEN_VARIANT = re.compile(r"^(\d{4})(x3d|xt|x|gt|ge|g|f)?\b", re.I)
 
 
 def _shopify_variant_model(title: str, variant_title: str, category: str) -> Model | None:
@@ -738,13 +744,33 @@ def _shopify_variant_model(title: str, variant_title: str, category: str) -> Mod
 
     Some shops put the size only in the variant ("Apacer DDR4 3200Mhz Desktop
     Memory", variants 8GB/16GB/32GB) or list every size in the title
-    ("Samsung 990 Pro 1TB / 2TB / 4TB", variant "2TB"). Reading the title
+    ("Samsung 990 Pro 1TB / 2TB / 4TB", variant "2TB"; TechDeals SG writes
+    the same list with "|" -- "650w | 750w | 850w"). Reading the title
     alone would price the 2TB variant as the 1TB model, so the size list is
     dropped and the variant's own words decide. Colour-only variants
     ("Black", "OC Edition") fall back to the title's model.
+
+    Tray CPUs are the opposite shape (TechDeals SG): the title names only
+    the socket ("AMD Ryzen AM5 Socket Tray CPU") and each variant is a
+    different processor ("7800X3D Tray CPU", "Ultra 5 225F Tray CPU"), so
+    for CPUs the variant's own words are read first -- the title can even
+    mislead ("Ryzen 9 9000X series ... 9900X3D | 9950X3D").
     """
     variant_title = (variant_title or "").strip()
     if variant_title and variant_title.lower() not in ("default", "default title"):
+        if category == "cpu":
+            model = recognize(variant_title, category)
+            if model:
+                return model
+            bare = _BARE_RYZEN_VARIANT.match(variant_title)
+            if bare and "ryzen" in title.lower():
+                tail = int(bare.group(1)) % 1000
+                tier = 5 if 400 <= tail <= 699 else 7 if 700 <= tail <= 899 else 9 if tail >= 900 else None
+                if tier:
+                    model = recognize(
+                        f"AMD Ryzen {tier} {bare.group(1)}{(bare.group(2) or '').upper()}", category)
+                    if model:
+                        return model
         cleaned = _SHOPIFY_CAPACITY_LIST.sub(" ", title)
         model = recognize(f"{cleaned} {variant_title}", category)
         if model:
