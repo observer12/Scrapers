@@ -360,6 +360,12 @@ def extract_product_page(html: str, currency_hint: str | None = None, *, require
     else:
         price, source = meta_price, "meta"
 
+    # CDW publishes stock only as a data-stockstatus attribute
+    # ("In Stock" vs e.g. "2-4+ Days" = expected, not in stock).
+    stock_tag = soup.find(attrs={"data-stockstatus": True})
+    stock_status = str(stock_tag.get("data-stockstatus") or "").strip().lower() if stock_tag else ""
+    if stock_status:
+        meta_availability = "instock" if stock_status in ("in stock", "instock", "limited availability") else "outofstock"
     availability = (ld or {}).get("availability", "") or meta_availability
     if require_stock:
         token = re.sub(r"[^a-z]", "", availability.lower().rstrip("/").rsplit("/", 1)[-1])

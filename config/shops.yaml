@@ -276,6 +276,71 @@ shops:
     searches_per_day: 450
     delay_seconds: 4
 
+  centralcomputers:
+    require_stock: true
+    name: Central Computers
+    region: intl
+    currency: USD
+    home: https://www.centralcomputer.com
+    runner: github
+    method: sitemap
+    sitemap: https://www.centralcomputer.com/media/sitemap_product.xml
+    pages_per_day: 300
+    max_minutes: 30
+    # Added 2026-12-17 (USA +2, with CDW below). Strict scope: GPU/CPU/
+    # RAM/SSD/motherboard/PSU + Macs/MacBooks only; the sitemap slug
+    # filter drops everything else before any page is read. Verified
+    # live 2026-12-17 from the VM: robots/sitemap/home all 200 (the
+    # centralcomputers.com name redirects to centralcomputer.com);
+    # product sitemap 16,618 URLs, 2,314 part-looking by slug, read in
+    # rotation like Computech. One product page per category read and
+    # recognised with a real USD price and JSON-LD InStock: RTX 5070
+    # 899.99, Ryzen 7 9800X3D 449.99, DDR5 32GB 6000 549.99, Samsung
+    # 990 PRO 2TB 409.99, ASUS ROG Strix X870-A 299.99, Corsair RM850x
+    # 159.99. No Macs: every MacBook slug in the sitemap is an
+    # accessory (docks, sleeves, chargers, privacy screens), so Mac
+    # coverage stays with Amazon/Newegg/CDW. GitHub-runner IP
+    # acceptance is unverified -- the first live run settles it.
+
+  cdw:
+    require_stock: true
+    name: CDW
+    region: intl
+    currency: USD
+    home: https://www.cdw.com
+    runner: home             # detail-heavy (see below); keep it off Actions minutes
+    method: listing
+    page_param: pcurrent     # robots.txt disallows *page=, not pcurrent
+    max_pages: 6             # 24/page; gpu 113, mb 55, psu 104, mac 67 fit,
+                             # cpu 187/ram 216/ssd 699 are read best-match first
+    detail_categories: [gpu, cpu, ram, ssd, mb, psu, mac]
+    max_detail_pages: 150
+    detail_strip_query: true # listing links carry ?pfm=srh, which robots.txt
+                             # disallows (*pfm=); the clean product URL is read
+    delay_seconds: 2
+    categories:
+      gpu: https://www.cdw.com/category/computer-accessories/computer-components/graphic-cards/?w=AA4
+      cpu: https://www.cdw.com/category/computer-accessories/computer-components/cpus/?w=AA3
+      ram: https://www.cdw.com/category/computer-accessories/computer-components/computer-memory/?w=AA2
+      ssd: https://www.cdw.com/category/storage-hard-drives/solid-state-drives/?w=KE
+      mb: https://www.cdw.com/category/computer-accessories/computer-components/motherboards/?w=AA5
+      psu: https://www.cdw.com/category/computer-accessories/computer-components/power-supplies/?w=AA8
+      mac: https://www.cdw.com/category/computers/laptops-2-in-1s/laptops/?w=CB2&b=APL
+    # Added 2026-12-17 (USA +2, with Central Computers above). Strict
+    # scope: only the seven category listings above are read.
+    # Verified live 2026-12-17 from the VM: robots/home/category/
+    # product all 200; category totals gpu 113, cpu 187, ram 216,
+    # ssd 699, mb 55, psu 104, mac (Apple laptops) 67, with recognised
+    # priced rows on page 1 of every category. Listing cards carry no
+    # stock signal, so every category is detail-read: the product
+    # page's data-stockstatus is the stock evidence ("In Stock" vs
+    # e.g. "2-4+ Days" = expected, not in stock; both verified live).
+    # The product sitemap is NOT used: its slugs end in a numeric ID
+    # the slug filter cannot read, and current RTX 5070 products are
+    # absent from the children sampled -- it is a stale subset.
+    # Home-runner IP acceptance is unverified -- the first home run
+    # settles whether it delivers.
+
   # ---- Regional shops (issue #21). All run on the home runner only
   # (runner: home, scripts/run_home.sh); GitHub skips them. Prices are
   # recorded in native currency; dated conversion to BDT uses data/fx.json
