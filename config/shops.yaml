@@ -482,6 +482,32 @@ shops:
     # 66,389) is rejected by recognize(). No Macs: the laptops collection
     # (66 products) holds no MacBook/iMac/Mac mini/Mac Studio.
 
+  pcdubai:
+    require_stock: true
+    name: PCDubai
+    region: ae
+    currency: AED
+    home: https://pcdubai.com
+    runner: github
+    method: woocommerce
+    # Added 2026-12-17 (fourth GitHub-runner UAE shop; Microless/Gear-up stay home).
+    # Dubai WooCommerce shop (Techno Plaza, Al Ain Center); strict scope:
+    # the Store API is queried per tracked category only -- never the whole
+    # feed. Verified 2026-12-17 from this VM: robots.txt allows the feed
+    # (only wp-admin/cart/checkout/my-account disallowed), category counts
+    # gpu 575, cpu 134, ram 232, ssd 98, mb 377, psu 253 (19 feed pages/day
+    # at 100/page), every row AED, dry run on the saved feeds recognised
+    # 448 in-stock priced listings (gpu 63, cpu 40, ram 4, ssd 18, mb 167,
+    # psu 156; RAM is thin in stock, the rest is deep). Zero-price rows are
+    # out of stock in the feed and never recorded as in stock. Product-page
+    # check matched the feed (Zotac RTX 5060 AMP Core AED 2,200, JSON-LD
+    # priceCurrency AED). No Macs: no Apple/Mac category in the shop's
+    # category list. GitHub-runner IP acceptance is unverified -- the first
+    # live run settles it, and the shop counts toward four-per-country only
+    # after that run delivers priced in-stock listings.
+    woocommerce_categories: {gpu: 2767, cpu: 2758, ram: 2760, ssd: 2766, mb: 2757, psu: 2774}
+    max_pages: 7   # per category; biggest (gpu 575) needs 6
+
   viipc:
     require_stock: true
     name: Vii PC
@@ -571,6 +597,40 @@ shops:
     # disallows sit in the adsbot-google group. Motherboard+CPU bundles
     # (product_type "MB BUNDLE") and portable/external SSDs are rejected by
     # recognize(). No Mac collection, and no Macs in the laptop collection.
+
+  techdeals:
+    require_stock: true
+    name: TechDeals
+    region: sg
+    currency: SGD
+    home: https://www.techdeals.com.sg
+    runner: github
+    method: shopify
+    max_pages: 2   # 250 products per feed page (verified 2026-12-17: gpu 64,
+                   # cpu 71, ram 229, ssd 72, mb 179, psu 166, laptop 73)
+    categories:
+      gpu: graphics-card-1
+      cpu: cpu
+      ram: ram
+      ssd: ram-memory   # handle is a misnomer; the collection is "Internal SSD"
+      mb: motherboard
+      psu: power-supply
+      mac: laptop       # no Mac collection; MacBooks sit in the laptop
+                        # collection and only recognised Mac models are
+                        # recorded (12 listed 2026-12-17, none available)
+    # Added 2026-12-17 (fourth Singapore shop; Global Cybermind stays out,
+    # Cloudflare 403). Sim Lim Square Shopify shop; verified live that day
+    # from this VM with plain requests: robots.txt allows /collections/
+    # (only sort/filter/recommendations paths disallowed), each feed returns
+    # real SGD variant prices + availability, dry run on the saved feeds
+    # recognised 253 in-stock priced listings (gpu 10, cpu 40, ram 30,
+    # ssd 22, mb 86, psu 65, mac 0). Tray CPUs are one product per socket
+    # with a variant per processor, and size lists use "|" ("650w | 750w |
+    # 850w") -- _shopify_variant_model reads those shapes. A product check
+    # confirmed SGD pricing (Zotac RTX 5060 Ti 8GB AMP $830.00, inventory 1).
+    # GitHub-runner IP acceptance is unverified -- the first live run
+    # settles it, and the shop counts toward four-per-country only after
+    # that run delivers priced in-stock listings.
 
   allit:
     product_parser: allit

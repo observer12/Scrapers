@@ -96,8 +96,8 @@ PCT_CATEGORIES = {"gpu": "https://www.pcthemes.com.sg/video-card-graphics-card",
 
 def test_singapore_configs_load(tmp_path):
     shops = _singapore_shops()
-    assert set(shops) == {"viipc", "pcthemes", "dynacore"}, \
-        f"expected viipc + pcthemes + dynacore, got {sorted(shops)}"
+    assert set(shops) == {"viipc", "pcthemes", "dynacore", "techdeals"}, \
+        f"expected viipc + pcthemes + dynacore + techdeals, got {sorted(shops)}"
     root = tmp_path
     (root / "config").mkdir()
     (root / "config" / "shops.yaml").write_text(
