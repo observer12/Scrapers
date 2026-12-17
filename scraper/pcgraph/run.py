@@ -143,7 +143,10 @@ def main(argv: list[str] | None = None) -> int:
     def new_fetcher(shop: dict | None = None) -> Fetcher:
         shop = shop or {}
         hosts = shop_hosts(shop, (SALEECOM,) if shop.get("method") == "saleecom" else ())
-        return Fetcher(settings.get("user_agent", "pc-graph-tracker/1.0"),
+        # A shop may name its own user_agent: Compute And More serves its
+        # full server-rendered pages to an identified tracker and a JS
+        # shell to a browser identity, so it is read as what we are.
+        return Fetcher(shop.get("user_agent") or settings.get("user_agent", "pc-graph-tracker/1.0"),
                        delay=float(shop.get("delay_seconds", settings.get("delay_seconds", 1.5))),
                        timeout=float(settings.get("timeout_seconds", 30)),
                        engine=shop.get("engine", "requests"), allowed_hosts=hosts)

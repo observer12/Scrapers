@@ -34,21 +34,27 @@ def load(root: Path = ROOT) -> tuple[dict, dict[str, dict]]:
         elif shop.get("method") == "search" and "{query}" not in str(shop.get("search_url", "")):
             problems.append(f"shop '{shop_id}': search_url needs {{query}}")
         elif shop.get("method") == "shopify":
-            # A category is a collection handle, or {handle, product_types}
-            # for a mixed collection read through a type filter (Brightstar).
+            # A category is a collection handle, {handle, product_types}
+            # for a mixed collection read through a type filter (Brightstar),
+            # or a list of those when the shop splits a category across
+            # collections with no parent (Dotatech).
             for category, entry in (shop.get("categories") or {}).items():
                 if category not in CATEGORIES:
                     problems.append(f"shop '{shop_id}': unknown category '{category}'")
-                elif isinstance(entry, dict):
-                    if not entry.get("handle"):
-                        problems.append(f"shop '{shop_id}': {category} needs a collection handle")
-                    types = entry.get("product_types")
-                    if not isinstance(types, list) or not types or not all(
-                            isinstance(t, str) and t.strip() for t in types):
-                        problems.append(
-                            f"shop '{shop_id}': {category} product_types must be a non-empty list")
-                elif not isinstance(entry, str) or not entry.strip():
-                    problems.append(f"shop '{shop_id}': {category} must be a collection handle")
+                    continue
+                for sub in entry if isinstance(entry, list) else [entry]:
+                    if isinstance(sub, dict):
+                        if not sub.get("handle"):
+                            problems.append(f"shop '{shop_id}': {category} needs a collection handle")
+                        types = sub.get("product_types")
+                        if not isinstance(types, list) or not types or not all(
+                                isinstance(t, str) and t.strip() for t in types):
+                            problems.append(
+                                f"shop '{shop_id}': {category} product_types must be a non-empty list")
+                    elif not isinstance(sub, str) or not sub.strip():
+                        problems.append(f"shop '{shop_id}': {category} must be a collection handle")
+                if isinstance(entry, list) and not entry:
+                    problems.append(f"shop '{shop_id}': {category} must list a collection handle")
     if problems:
         raise ConfigError("Fix these in config/shops.yaml:\n  - " + "\n  - ".join(problems))
     return settings, shops

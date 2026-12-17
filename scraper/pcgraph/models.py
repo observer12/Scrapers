@@ -937,7 +937,10 @@ _NOT_NEW = re.compile(r"\b(refurbished|refurb|renewed|recertified|pre-?owned|ope
 
 
 # a whole computer that names its processor is not the processor
-_SYSTEM = re.compile(r"\b(barebone|nuc\d*|mini[- ]?pc|desktop pc|gaming pc|all[- ]in[- ]one|laptop|notebook)\b", re.I)
+# (IT City sells whole PCs as "Comset" / เซทคอมประกอบ, Thai for a
+# computer set, with the CPU named and no GPU in the title)
+_SYSTEM = re.compile(r"\b(barebone|nuc\d*|mini[- ]?pc|desktop pc|gaming pc|all[- ]in[- ]one|laptop|notebook|comset)\b"
+                     r"|เซทคอมประกอบ|คอมประกอบ", re.I)
 
 
 # how second-hand shops mark condition: "[Pre-owned]", "(Used)", "[New]"
@@ -1014,6 +1017,8 @@ def recognize(title: str, category: str | None = None, allow_used: bool = False)
         return None
     if category != "mac" and all(p.search(title) for p in _WHOLE_PC_SPEC):
         return None
+    if category != "mac" and re.search(r"\bcomset\b|เซทคอมประกอบ|คอมประกอบ", title, re.I):
+        return None   # a whole computer set (IT City), never a bare part
     if allow_used:
         title = strip_condition(re.sub(r"\b(refurbished|refurb|renewed|recertified|open[- ]box|like new)\b", " ", title, flags=re.I))
     m = None
@@ -1042,7 +1047,8 @@ def slug_might_be_part(slug: str) -> bool:
     if re.search(r"macbook|imac|mac-?mini|mac-?studio", s) and not re.search(r"case|cover|sleeve|charger|adapter|skin|protector|bag|dock|hub|stand|keyboard|cable", s):
         return True
     if any(w in s for w in ("laptop", "notebook", "monitor", "-pc-", "desktop-pc", "external",
-                            "portable", "enclosure", "cooler", "keyboard", "mouse", "headphone")):
+                            "portable", "enclosure", "cooler", "keyboard", "mouse", "headphone",
+                            "comset")):   # whole computer sets (IT City), never read
         return False
     return bool(_SLUG_HINT.search(s))
 
