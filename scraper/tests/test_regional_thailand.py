@@ -114,7 +114,7 @@ def test_thailand_snippet_loads_as_both_shop_configs(tmp_path):
     assert shops["banana"]["require_stock"] is True
     assert shops["banana"]["page_param"] == "page"
     assert set(shops["banana"]["categories"]) == {
-        "gpu", "cpu", "ram", "ssd", "mb", "psu"}
+        "gpu", "cpu", "ram", "ssd", "mb", "psu", "mac"}  # mac added 2026-12-16
     assert shops["banana"]["categories"]["gpu"] == \
         "https://www.bnn.in.th/en/p/computer-hardware-diy/computer-hardware-diy-0/graphic-card-0"
     assert shops["banana"]["categories"]["psu"] == \
