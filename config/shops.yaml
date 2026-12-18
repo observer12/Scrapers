@@ -91,6 +91,9 @@ shops:
       ssd: https://www.skyland.com.bd/component/ssd
       mb: https://www.skyland.com.bd/component/motherboard
       psu: https://www.skyland.com.bd/component/power-supply
+      mac:   # probed 2026-12-18: 19 MacBooks listed in stock, titles name chip/RAM/storage; mini listed, 0 in stock
+        - https://www.skyland.com.bd/apple-macbook
+        - https://www.skyland.com.bd/mac-mini
 
   pchouse:
     name: PC House
@@ -108,6 +111,10 @@ shops:
       ssd: https://www.pchouse.com.bd/internal-ssd
       mb: https://www.pchouse.com.bd/motherboard
       psu: https://www.pchouse.com.bd/power-supply
+      mac:   # probed 2026-12-18: 12 MacBooks in stock, 4 Mac minis listed (0 in stock); short titles, so read detail pages
+        - https://www.pchouse.com.bd/apple-laptop
+        - https://www.pchouse.com.bd/apple-mac-mini
+    detail_categories: [mac]
 
   pcbstore:
     name: PCB Store
@@ -125,6 +132,9 @@ shops:
       ssd: https://www.pcbstore.com.bd/pc-components/ssd
       mb: https://www.pcbstore.com.bd/pc-components/motherboard
       psu: https://www.pcbstore.com.bd/pc-components/power-supply
+      mac:   # probed 2026-12-18: 10 MacBooks + Mac minis listed, all out of stock today; added so restocks are caught
+        - https://pcbstore.com.bd/laptop/all-laptop/macbook
+        - https://pcbstore.com.bd/desktop-pc/mac-mini
 
   binarylogic:
     name: Binary Logic
@@ -142,6 +152,8 @@ shops:
       ssd: https://www.binarylogic.com.bd/solid-state-drive
       mb: https://www.binarylogic.com.bd/motherboard
       psu: https://www.binarylogic.com.bd/power-supply
+      mac: https://www.binarylogic.com.bd/apple   # probed 2026-12-18: 2 old Intel MacBook Airs, both out of stock; future-proofing only
+    detail_categories: [mac]
 
   globalbrand:
     name: Global Brand
@@ -158,6 +170,8 @@ shops:
       ssd: https://www.globalbrand.com.bd/components/ssd
       mb: https://www.globalbrand.com.bd/components/motherboard
       psu: https://www.globalbrand.com.bd/components/power-supply
+      mac: https://www.globalbrand.com.bd/apple   # probed 2026-12-18: 5 MacBooks + 2 iMacs listed; titles omit chip/RAM and stock is only on the detail page
+    detail_categories: [mac]
 
   mdcomputers:
     name: MDComputers
@@ -415,7 +429,7 @@ shops:
     # is roughly 6+ Actions minutes/day; lower pages_per_day if
     # December minutes need protecting (cached prices count for 7 days).
     sitemap_suffixes: ["-graphics-cards", "-processors", "-memory",
-                       "-storage", "-motherboards", "-power-supplies"]
+                       "-storage", "-motherboards", "-power-supplies", "-macbooks"]  # macbooks category exists but was empty 2026-12-18
     pages_per_day: 200
     max_minutes: 25
 
@@ -665,6 +679,9 @@ shops:
       - https://www.jib.co.th/web/product/readProduct/84366/42/VGA--ASUS-ROG-ASTRAL-GEFORCE-RTX-5090-32GB-GDDR7-BTF-OC-EDITION
       - https://www.jib.co.th/web/product/readProduct/51233
       - https://www.jib.co.th/web/product/readProduct/60349
+      # Mac seeds probed 2026-12-18 (JIB does sell Macs, in stock):
+      - https://www.jib.co.th/web/product/readProduct/84195/2449/Apple-MacBook-Air-M5-13-inch-10C-CPU-8C-GPU-16GB-512GB-SSD---Midnight
+      - https://www.jib.co.th/web/product/readProduct/87884/2564/Apple-Mac-mini-M6-12C-CPU-12C-GPU-16GB-512GB-SSD
     # Seeds refreshed 2026-11-21 (verified live, all in stock with visible
     # prices: GALAX RTX 5070 31,900 / Gigabyte RTX 5070 Eagle 32,600 /
     # Inno3D RTX 5070 Twin X2 31,400 / ASUS RTX 5060 Ti 16GB 31,500 THB).
@@ -695,6 +712,13 @@ shops:
     pages_per_day: 200
     engine: browser
     product_parser: advice
+    # Advice sells the full Mac range, but its sitemap only carries old
+    # /product/macbook/ + /product/imac/ slugs; the current /product/mac/
+    # range is missing from it (probed 2026-12-18), so seed current Mac
+    # pages explicitly. More seeds needed for Pro/mini/Studio coverage.
+    sitemap_extra_urls:
+      - https://www.advice.co.th/product/mac/macbook-air/13-6-inch-macbook-air-m5
+      - https://www.advice.co.th/product/mac/imac/24-inch-imac-m4
     # DRY-RUN PROBLEM (2026-11-20): the repo Fetcher gets HTTP 403 on the
     # sitemap from this VM in BOTH engines (homepage itself 403s too;
     # warm-up does not help). The URL is proven good by text fetch, and
@@ -728,6 +752,7 @@ shops:
         - https://www.bnn.in.th/en/p?q=Macbook
         - https://www.bnn.in.th/en/p?q=Mac+mini
         - https://www.bnn.in.th/en/p?q=iMac
+        - https://www.bnn.in.th/en/p?q=Mac+Studio
         - https://www.bnn.in.th/en/p?q=Mac+Studio
     # Added 2026-11-27. Thailand's biggest IT chain; all 6 category URLs
     # verified live 2026-11-27 from this VM (24 products/page, ฿ prices,
@@ -827,7 +852,7 @@ shops:
     # accessories. Category IDs are pinned here; if the shop rebuilds
     # its categories the counts in status will show it. GitHub-runner
     # IP acceptance is unverified -- the first live run settles it.
-    woocommerce_categories: {gpu: 151, cpu: 33, ram: 175, ssd: 217, mb: 362, psu: 427}
+    woocommerce_categories: {gpu: 151, cpu: 33, ram: 175, ssd: 217, mb: 362, psu: 427, mac: 1580}  # mac = laptop category (175 rows, 1 MacBook Air probed 2026-12-18; Windows laptops are refused by recognize())
     max_pages: 10   # per category; biggest (gpu 634) needs 7
 
   onlyssd:

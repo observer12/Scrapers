@@ -387,7 +387,8 @@ def _part_urls(shop_id: str, shop: dict, fetcher: Fetcher, store: Store, result:
     suffixes = [str(x).lower() for x in shop.get("sitemap_suffixes") or []]
     fresh = (_age_days(cache.get("updated")) < SITEMAP_REFRESH_DAYS
              and cache.get("v") == PART_FILTER_VERSION
-             and cache.get("suffixes", []) == suffixes)
+             and cache.get("suffixes", []) == suffixes
+            and cache.get("extra", []) == [str(u) for u in shop.get("sitemap_extra_urls") or []])
     if cache.get("parts") and fresh and not force:
         return cache["parts"]
     try:
@@ -414,12 +415,18 @@ def _part_urls(shop_id: str, shop: dict, fetcher: Fetcher, store: Store, result:
                         if "/product/" in u and slug_is_tracked_product(slug_text(u))})
     else:
         parts = sorted({u for u, _ in entries if slug_might_be_part(slug_text(u))})
+    # Explicit seed pages the sitemap misses (Advice's current Mac range):
+    # always read, whatever the slug filter says.
+    extra = [str(u) for u in shop.get("sitemap_extra_urls") or []]
+    if extra:
+        parts = sorted(set(parts) | set(extra))
     log(shop_id, f"sitemap: {len(entries)} URLs, {len(parts)} look like parts")
     if not parts:
         result.errors.append("sitemap had no part pages")
         return cache.get("parts", [])
     store.save_discovered(shop_id, {"updated": _now().isoformat(timespec="seconds"), "v": PART_FILTER_VERSION,
                                     "suffixes": suffixes,
+                                    "extra": [str(u) for u in shop.get("sitemap_extra_urls") or []],
                                     "sitemap_urls": len(entries), "parts": parts})
     return parts
 
