@@ -201,15 +201,15 @@ def test_batch3_shop_config_is_pinned():
     assert gcc["sitemap"] == "https://gccgamingpc.com/sitemap/en-products.xml"
     assert set(gcc["sitemap_suffixes"]) == {
         "-graphics-cards", "-processors", "-memory",
-        "-storage", "-motherboards", "-power-supplies"}
-    assert "categories" not in gcc  # no Mac category: the shop lists none
+        "-storage", "-motherboards", "-power-supplies", "-macbooks"}
+    assert "categories" not in gcc  # Macs come via the -macbooks sitemap suffix
 
     prime = shops["primeabgb"]
     assert (prime["method"], prime["region"], prime["currency"],
             prime["runner"]) == ("woocommerce", "in", "INR", "github")
     assert prime["woocommerce_categories"] == {
-        "gpu": 151, "cpu": 33, "ram": 175, "ssd": 217, "mb": 362, "psu": 427}
-    assert "mac" not in prime["woocommerce_categories"]
+        "gpu": 151, "cpu": 33, "ram": 175, "ssd": 217, "mb": 362, "psu": 427,
+        "mac": 1580}  # laptop category; recognise() keeps Macs only
 
 
 def test_slug_fallback_never_turns_a_whole_pc_into_its_gpu():
