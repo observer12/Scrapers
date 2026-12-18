@@ -102,7 +102,7 @@ def test_thailand_snippet_loads_as_both_shop_configs(tmp_path):
     assert shops["jib"]["method"] == "products"
     assert shops["jib"]["product_parser"] == "jib"
     assert shops["jib"]["engine"] == "browser"  # plain requests get 403
-    assert len(shops["jib"]["product_urls"]) == 8
+    assert len(shops["jib"]["product_urls"]) == 10  # +2 Mac seeds 2026-12-18
     assert all(u.startswith("https://www.jib.co.th/web/product/readProduct/")
                for u in shops["jib"]["product_urls"])
     assert shops["advice"]["method"] == "sitemap"
@@ -114,7 +114,7 @@ def test_thailand_snippet_loads_as_both_shop_configs(tmp_path):
     assert shops["banana"]["require_stock"] is True
     assert shops["banana"]["page_param"] == "page"
     assert set(shops["banana"]["categories"]) == {
-        "gpu", "cpu", "ram", "ssd", "mb", "psu"}
+        "gpu", "cpu", "ram", "ssd", "mb", "psu", "mac"}  # mac added 2026-12-16
     assert shops["banana"]["categories"]["gpu"] == \
         "https://www.bnn.in.th/en/p/computer-hardware-diy/computer-hardware-diy-0/graphic-card-0"
     assert shops["banana"]["categories"]["psu"] == \
