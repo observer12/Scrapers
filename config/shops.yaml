@@ -753,7 +753,6 @@ shops:
         - https://www.bnn.in.th/en/p?q=Mac+mini
         - https://www.bnn.in.th/en/p?q=iMac
         - https://www.bnn.in.th/en/p?q=Mac+Studio
-        - https://www.bnn.in.th/en/p?q=Mac+Studio
     # Added 2026-11-27. Thailand's biggest IT chain; all 6 category URLs
     # verified live 2026-11-27 from this VM (24 products/page, ฿ prices,
     # English "Out of stock" markers; GPU page 1: 24 products, 18 in stock

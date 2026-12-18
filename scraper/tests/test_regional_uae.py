@@ -123,7 +123,7 @@ def test_uae_snippet_loads_as_valid_shop_config():
     assert gcc["sitemap"] == "https://gccgamingpc.com/sitemap/en-products.xml"
     assert set(gcc["sitemap_suffixes"]) == {
         "-graphics-cards", "-processors", "-memory",
-        "-storage", "-motherboards", "-power-supplies"}
+        "-storage", "-motherboards", "-power-supplies", "-macbooks"}
 
 
 def test_uae_snippet_passes_config_validation(tmp_path):
