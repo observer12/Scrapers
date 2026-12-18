@@ -145,7 +145,8 @@ def test_uae_snippet_passes_config_validation(tmp_path):
     assert anigma["home"] == "https://www.anigma.com"
     assert anigma["categories"] == {"gpu": "gpu", "cpu": "cpus", "ram": "rams",
                                     "ssd": "solid-state-drive", "mb": "motherboards",
-                                    "psu": "power-supply"}
+                                    "psu": "power-supply",
+                                    "mac": ["laptops", "mini-pcs-in-uae"]}
     assert anigma["require_stock"] is True
     assert micro["page_param"] == "page"  # live pages use ?page=2, ?page=3, ...
 

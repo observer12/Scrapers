@@ -1,8 +1,11 @@
 """Fast-batch shops added 2026-12-16: Dynacore (SG), Anigma (AE), Brightstar (MY).
 
 All three are Shopify shops read through products.json, strictly for the
-tracked parts (GPU, CPU, RAM, SSD, motherboard, PSU; none of the three
-sells Macs in its laptop collection, verified 2026-12-16). Dynacore and
+tracked parts (GPU, CPU, RAM, SSD, motherboard, PSU + Macs). Macs were
+added 2026-12-18: none of the three has an Apple collection, so mac reads
+the laptop/desktop/mini-PC collections and keeps recognised Macs only
+(no Mac was in those collections that day; Brightstar's one MacBook Neo
+product page sits in no readable collection). Dynacore and
 Anigma have one collection per category; Brightstar has one mixed
 "pc-components" collection, read through product_type filters so cases,
 coolers, fans and accessories are never taken. Capacity often lives only
@@ -61,8 +64,11 @@ def test_fast_batch_configs_load():
     for shop in shops.values():
         assert shop["method"] == "shopify" and shop["runner"] == "github"
         assert shop["require_stock"] is True
-        # Strictly the six tracked categories; no Macs at any of the three.
-        assert set(shop["categories"]) == {"gpu", "cpu", "ram", "ssd", "mb", "psu"}
+        # Strictly the tracked categories: six parts + Macs.
+        assert set(shop["categories"]) == {"gpu", "cpu", "ram", "ssd", "mb", "psu", "mac"}
+    assert dynacore["categories"]["mac"] == ["laptop", "desktop", "mini-pcs"]
+    assert anigma["categories"]["mac"] == ["laptops", "mini-pcs-in-uae"]
+    assert brightstar["categories"]["mac"] == ["laptop", "desktop"]
     assert brightstar["categories"]["gpu"] == {
         "handle": "pc-components", "product_types": ["Graphic Card"]}
     assert brightstar["categories"]["ssd"] == {
@@ -109,15 +115,17 @@ def test_brightstar_mixed_collection_is_type_filtered_and_fetched_once(tmp_path)
         f"{BRIGHTSTAR}/collections/pc-components/products.json?limit=250&page=1":
             _feed(pc_components),
         f"{BRIGHTSTAR}/collections/storage/products.json?limit=250&page=1": _feed(storage),
+        f"{BRIGHTSTAR}/collections/laptop/products.json?limit=250&page=1": _feed([]),
+        f"{BRIGHTSTAR}/collections/desktop/products.json?limit=250&page=1": _feed([]),
     }
     fetcher = DictFetcher(pages)
     res = run_shop("brightstar", shop, fetcher, Store(tmp_path))
     assert res.errors == []
-    assert res.complete == {"gpu", "cpu", "ram", "ssd", "mb", "psu"}
+    assert res.complete == {"gpu", "cpu", "ram", "ssd", "mb", "psu", "mac"}
     # Five categories share pc-components, but it is fetched only once.
     assert fetcher.asked.count(
         f"{BRIGHTSTAR}/collections/pc-components/products.json?limit=250&page=1") == 1
-    assert len(fetcher.asked) == 2
+    assert len(fetcher.asked) == 4
 
     by_model = {it.model.key: it for it in res.items if it.model}
     assert by_model["rtx-5060-8gb"].price == 1599.00
@@ -139,8 +147,10 @@ def test_bundle_and_portable_products_are_never_recognised(tmp_path):
     motherboard+CPU bundle / portable SSD must yield no model."""
     shop = _shops()["anigma"]
     base = shop["home"].rstrip("/")
+    handles = [h for entry in shop["categories"].values()
+               for h in (entry if isinstance(entry, list) else [entry])]
     pages = {f"{base}/collections/{handle}/products.json?limit=250&page=1": _feed([])
-             for handle in shop["categories"].values()}
+             for handle in handles}
     pages[f"{base}/collections/gpu/products.json?limit=250&page=1"] = _feed([
         _product("ASUS 20 EDITION BUNDLE - ASTRAL-RTX5090, CROSSHAIR X870E, ROG GR20",
                  "asus-20-edition-bundle", "GPU", [("Default Title", "66389.00", True)]),
@@ -156,3 +166,37 @@ def test_bundle_and_portable_products_are_never_recognised(tmp_path):
     recognised = {it.model.key: it for it in res.items if it.model}
     assert set(recognised) == {"rtx-5060-ti-8gb"}
     assert recognised["rtx-5060-ti-8gb"].price == 2719.00
+
+
+def test_mac_reads_laptop_desktop_feeds_and_keeps_only_macs(tmp_path):
+    """Macs span several collections: only recognised Macs are recorded,
+    other laptops and Mac accessories in the same feeds never are, and a
+    product filed under two collections counts once."""
+    shop = _shops()["brightstar"]
+    macbook = _product(
+        "Apple 13-inch MacBook Neo Productivity Laptop - 8GB + 256GB [MHFA4ZP]",
+        "macbook-neo", "Productivity Laptop", [("Silver", "2999.00", True)])
+    pages = {
+        f"{BRIGHTSTAR}/collections/pc-components/products.json?limit=250&page=1": _feed([]),
+        f"{BRIGHTSTAR}/collections/storage/products.json?limit=250&page=1": _feed([]),
+        f"{BRIGHTSTAR}/collections/laptop/products.json?limit=250&page=1": _feed([
+            macbook,
+            _product("MSI Modern 14 Productivity Laptop [F13MG-881MYNN]",
+                     "msi-modern-14", "Productivity Laptop",
+                     [("Default Title", "2499.00", True)]),
+            _product('Tomtoc Defender A13 Laptop Sleeve for 16" Macbook [A13F3D1]',
+                     "tomtoc-sleeve", "Laptop Sleeve",
+                     [("Default Title", "129.00", True)]),
+        ]),
+        # Same MacBook also filed under desktop: still one item.
+        f"{BRIGHTSTAR}/collections/desktop/products.json?limit=250&page=1":
+            _feed([macbook]),
+    }
+    res = run_shop("brightstar", shop, DictFetcher(pages), Store(tmp_path))
+    assert res.errors == []
+    assert "mac" in res.complete
+    macs = [it for it in res.items if it.model and it.model.category == "mac"]
+    assert [it.model.key for it in macs] == ["macbook-neo-13-a18-pro-8gb-256gb"]
+    assert macs[0].price == 2999.00 and macs[0].in_stock is True
+    assert not any("MSI Modern" in it.title or "Sleeve" in it.title
+                   for it in res.items)

@@ -133,7 +133,8 @@ def test_dynacore_is_configured_via_its_shopify_feed():
         ("shopify", "sg", "SGD", "github", "browser")
     assert dynacore["home"] == "https://dynacoretech.com"
     assert dynacore["categories"] == {"gpu": "gpu", "cpu": "cpu", "ram": "ram",
-                                      "ssd": "ssd", "mb": "motherboard", "psu": "psu"}
+                                      "ssd": "ssd", "mb": "motherboard", "psu": "psu",
+                                      "mac": ["laptop", "desktop", "mini-pcs"]}
     assert dynacore["require_stock"] is True
 
 

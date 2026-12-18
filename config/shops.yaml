@@ -17,7 +17,9 @@
 #   shopify  - read a Shopify shop's public products.json feed, one collection per category
 #              (Vii PC, Arab Gamers, Dynacore, Anigma); a category may instead be
 #              {handle, product_types} to read one tracked type out of a mixed
-#              collection (Brightstar)
+#              collection (Brightstar), or a list of handles when it spans
+#              several collections (mac: laptop + desktop + mini-PC feeds,
+#              recognised Macs only)
 #
 # Optional per shop:  engine: browser  -> connect the way Chrome does (free curl_cffi
 # library). Use it for shops that answer "403 Forbidden" to the normal engine.
@@ -404,7 +406,10 @@ shops:
     # these six suffixes are ever downloaded. Verified 2026-12-16 from
     # this VM: robots 200 (Allow: /, /api/ disallowed), sitemap 913 URLs
     # of which 232 tracked (gpu 82, cpu 20, ram 21, ssd 9, mb 51, psu 49;
-    # no Macs listed) and the rest cases/cooling/pre-builts/peripherals,
+    # no Macs listed, re-checked 2026-12-18: 925 URLs, still none -- the
+    # suffix filter also keeps MacBook/iMac/Mac mini/Mac Studio slugs, so
+    # a Mac is read the day one is listed) and the rest cases/cooling/
+    # pre-builts/peripherals,
     # which the suffix filter refuses before any page is read. One
     # category page + one product page per category probed: all 200,
     # JSON-LD Product offers carry AED price + InStock (e.g. MSI RTX
@@ -471,6 +476,7 @@ shops:
       ssd: solid-state-drive
       mb: motherboards
       psu: power-supply
+      mac: [laptops, mini-pcs-in-uae]
     # Added 2026-12-16 (four-shops-per-country fast batch). Abu Dhabi Shopify
     # shop; verified live 2026-12-16: robots.txt allows /collections/ (the
     # crawl-delay groups are for named SEO bots, not *), each feed returns
@@ -479,8 +485,10 @@ shops:
     # page check confirmed AED pricing (RTX 5060 Ti Eagle Max AED 2,719, the
     # feed price); the "0 left" seen in page text is a CSS class (left-0),
     # not stock. The one bundle in the GPU feed (ASUS 20 Edition, AED
-    # 66,389) is rejected by recognize(). No Macs: the laptops collection
-    # (66 products) holds no MacBook/iMac/Mac mini/Mac Studio.
+    # 66,389) is rejected by recognize(). Macs added 2026-12-18: no Apple
+    # collection exists and laptops (66) + mini-pcs-in-uae (31) held no
+    # MacBook/iMac/Mac mini/Mac Studio that day, so mac reads those two
+    # feeds and keeps recognised Macs only -- ready the day one is listed.
 
   viipc:
     require_stock: true
@@ -562,6 +570,7 @@ shops:
       ssd: ssd
       mb: motherboard
       psu: psu
+      mac: [laptop, desktop, mini-pcs]
     # Added 2026-12-16 (four-shops-per-country fast batch), superseding the
     # old PDF-price-list exclusion under viipc: Dynacore (Sim Lim Square) is
     # a Shopify shop and its products.json feeds were verified live that day
@@ -570,7 +579,9 @@ shops:
     # the feed). robots.txt * group allows /collections/; the ?page=/?limit=
     # disallows sit in the adsbot-google group. Motherboard+CPU bundles
     # (product_type "MB BUNDLE") and portable/external SSDs are rejected by
-    # recognize(). No Mac collection, and no Macs in the laptop collection.
+    # recognize(). Macs added 2026-12-18: no Apple/Mac collection exists and
+    # laptop (50) + desktop (22) + mini-pcs (68) held no Mac that day, so
+    # mac reads those three feeds, recognised Macs only.
 
   allit:
     product_parser: allit
@@ -614,6 +625,7 @@ shops:
       ssd: {handle: storage, product_types: [Solid State Drive]}
       mb: {handle: pc-components, product_types: [Motherboard]}
       psu: {handle: pc-components, product_types: [Power Supply]}
+      mac: [laptop, desktop]
     # Added 2026-12-16 (four-shops-per-country fast batch). Malaysian
     # Shopify shop; verified live 2026-12-16: robots.txt allows
     # /collections/ and /products/, feeds return MYR variant prices with
@@ -623,8 +635,12 @@ shops:
     # variant-capacity expansion). Capacity often lives only in the variant
     # name (RAM 8/16/32GB, SSD 1/2/4TB) — run_shopify prices each variant
     # model separately. External/portable SSDs, enclosures and demo units
-    # are rejected by recognize(). No Macs: the laptop collection (151
-    # products) holds no MacBook/iMac/Mac mini/Mac Studio.
+    # are rejected by recognize(). Macs added 2026-12-18: laptop (151) +
+    # desktop (26) held no Mac in-collection that day; the shop does list
+    # one MacBook Neo 8GB/256GB at MYR 2,999, but its product page sits in
+    # no collection the feed can read (checked laptop/desktop/all-product),
+    # so it lands only once the shop files it under laptop/desktop. mac
+    # reads those two feeds, recognised Macs only.
 
   idealtech:
     require_stock: true
@@ -822,12 +838,16 @@ shops:
     # category counts gpu 634, cpu 165, ram 540, ssd 321, mb 555,
     # psu 258 (28 feed pages/day at 100/page), sample rows in every
     # category carry INR prices + is_in_stock and recognise; a portable
-    # SSD in the SSD category is refused by recognize(). No Macs: the
-    # only Apple-category product is AirPods, MacBook chargers are
-    # accessories. Category IDs are pinned here; if the shop rebuilds
+    # SSD in the SSD category is refused by recognize(). Macs added
+    # 2026-12-18: the Apple category (2005) holds only AirPods, but the
+    # Laptop category (1580, 175 products) lists a MacBook Air M4
+    # 16GB/512GB at INR 108,018, out of stock that day -- so mac reads
+    # the Laptop category and keeps recognised Macs only (other laptops
+    # and MacBook chargers/accessories are dropped). Category IDs are
+    # pinned here; if the shop rebuilds
     # its categories the counts in status will show it. GitHub-runner
     # IP acceptance is unverified -- the first live run settles it.
-    woocommerce_categories: {gpu: 151, cpu: 33, ram: 175, ssd: 217, mb: 362, psu: 427}
+    woocommerce_categories: {gpu: 151, cpu: 33, ram: 175, ssd: 217, mb: 362, psu: 427, mac: 1580}
     max_pages: 10   # per category; biggest (gpu 634) needs 7
 
   onlyssd:

@@ -40,7 +40,7 @@ STABLE_PRICE_DAYS = 7        # in stock at the same price for this long ...
 STABLE_RECHECK_DAYS = 2      # ... is read every other day (its last price still counts meanwhile)
 OUT_OF_STOCK_RECHECK = ((14, 3), (60, 10), (1e9, 30))   # out of stock < 14 days: every 3 days, etc.
 UNKNOWN_OUT_OF_STOCK_RECHECK = 10   # pages from before "o" was recorded
-PART_FILTER_VERSION = 5      # raise when the slug part filters change, so sitemaps are filtered again
+PART_FILTER_VERSION = 6      # raise when the slug part filters change, so sitemaps are filtered again
 
 
 @dataclass
@@ -281,6 +281,8 @@ def run_woocommerce(shop_id: str, shop: dict, fetcher: Fetcher, result: ShopResu
                 why = used_evidence(title, details)
                 if wanted and why:
                     continue            # new-stock shop: a used row is not a new price
+                if category == "mac" and recognize(title, "mac") is None:
+                    continue            # mixed laptop category: Macs only, no other laptops
                 permalink = p.get("permalink", "")
                 if wanted and permalink in seen_urls:
                     continue            # one product in two tracked categories counts once
@@ -402,7 +404,17 @@ def _part_urls(shop_id: str, shop: dict, fetcher: Fetcher, store: Store, result:
         # cases, cooling, pre-built PCs and the rest are refused from the
         # sitemap alone, before any page is read.
         parts = sorted({u for u, _ in entries
-                        if u.rstrip("/").lower().endswith(tuple(suffixes))})
+                        if u.rstrip("/").lower().endswith(tuple(suffixes))
+                        # Macs have no category suffix of their own yet: a
+                        # MacBook/iMac/Mac mini/Mac Studio slug is kept too
+                        # (accessories for them are not), so Macs are read
+                        # the day the shop lists one.
+                        or (re.search(r"macbook|imac|mac-mini|mac-studio",
+                                      slug_text(u), re.I)
+                            and not re.search(
+                                r"case|cover|sleeve|charger|adapter|skin|"
+                                r"protector|bag|dock|hub|stand|keyboard|cable",
+                                slug_text(u), re.I))})
     elif shop.get("sitemap_tracked_only"):
         # SKU-only product URLs (GIST: /product/GV-N5080GAMING-OC-16GD,
         # /product/BX8071514400F) carry no part word for the slug filter,
@@ -768,6 +780,13 @@ def run_shopify(shop_id: str, shop: dict, fetcher: Fetcher, result: ShopResult) 
     gpu: {handle: pc-components, product_types: [Graphic Card]} — only the
     tracked types are read, everything else in the collection is ignored,
     and the shared feed is fetched once however many categories use it.
+
+    A category may also be a list of handles/dicts when it spans several
+    collections: Macs sit in the laptop, desktop and mini-PC collections of
+    Dynacore/Anigma/Brightstar (none has an Apple collection), so mac reads
+    those feeds and keeps only products recognised as a Mac (MacBook, iMac,
+    Mac mini, Mac Studio) — other laptops/desktops and Mac accessories in
+    the same feeds are never recorded.
     """
     base = shop["home"].rstrip("/")
     feed_cache: dict[str, tuple[list | None, str | None]] = {}
@@ -775,72 +794,85 @@ def run_shopify(shop_id: str, shop: dict, fetcher: Fetcher, result: ShopResult) 
         entry = shop.get("categories", {}).get(category)
         if not entry:
             continue
-        if isinstance(entry, dict):
-            handle = entry.get("handle") or ""
-            product_types = {str(t).strip().lower() for t in entry.get("product_types") or []}
-        else:
-            handle, product_types = str(entry), set()
-        if not handle:
-            continue
+        entries = entry if isinstance(entry, list) else [entry]
         count = 0
-        read_ok = False
-        for page in range(1, int(shop.get("max_pages", 10)) + 1):
-            url = f"{base}/collections/{handle}/products.json?limit=250&page={page}"
-            if url not in feed_cache:
-                try:
-                    data = json.loads(fetcher.get(url))
-                    feed_cache[url] = (data.get("products") or [], None)
-                    result.pages_read += 1
-                except Exception as exc:
-                    feed_cache[url] = (None, str(exc))
-            products, error = feed_cache[url]
-            if error is not None or products is None:
-                result.errors.append(f"{category} page {page}: {error}")
-                break
-            read_ok = True
-            for p in products:
-                if product_types and str(p.get("product_type") or "").strip().lower() not in product_types:
-                    continue
-                title = (p.get("title") or "").strip()
-                if not title:
-                    continue
-                # Group the variants by the model each one is, so a capacity
-                # variant is never priced as a different model.
-                groups: dict[str, dict] = {}
-                for v in p.get("variants") or []:
+        read_ok = True
+        seen_handles: set[str] = set()
+        for one in entries:
+            if isinstance(one, dict):
+                handle = one.get("handle") or ""
+                product_types = {str(x).strip().lower()
+                                 for x in one.get("product_types") or []}
+            else:
+                handle, product_types = str(one), set()
+            if not handle:
+                read_ok = False
+                continue
+            for page in range(1, int(shop.get("max_pages", 10)) + 1):
+                url = f"{base}/collections/{handle}/products.json?limit=250&page={page}"
+                if url not in feed_cache:
                     try:
-                        price = float(str(v.get("price")).replace(",", ""))
-                    except (TypeError, ValueError):
+                        data = json.loads(fetcher.get(url))
+                        feed_cache[url] = (data.get("products") or [], None)
+                        result.pages_read += 1
+                    except Exception as exc:
+                        feed_cache[url] = (None, str(exc))
+                products, error = feed_cache[url]
+                if error is not None or products is None:
+                    result.errors.append(f"{category} page {page}: {error}")
+                    read_ok = False
+                    break
+                for p in products:
+                    if product_types and str(p.get("product_type") or "").strip().lower() not in product_types:
                         continue
-                    if price <= 0:
+                    title = (p.get("title") or "").strip()
+                    if not title:
                         continue
-                    variant_title = str(v.get("title") or "").strip()
-                    model = _shopify_variant_model(title, variant_title, category)
-                    key = model.key if model else ""
-                    group = groups.setdefault(key, {"model": model, "pairs": []})
-                    group["pairs"].append((price, bool(v.get("available")), variant_title))
-                if not groups:
-                    continue
-                # Handles can hold non-ASCII (Vii PC has a ™ in one); quote it.
-                url_p = base + "/products/" + quote(str(p.get("handle") or ""), safe="-")
-                title_model = recognize(title, category)
-                for group in groups.values():
-                    pairs = group["pairs"]
-                    live = [(price, vt) for price, ok, vt in pairs if ok]
-                    price, variant_title = min(live) if live else min(
-                        (price, vt) for price, _ok, vt in pairs)
-                    model = group["model"]
-                    shown = title
-                    if (model and variant_title
-                            and variant_title.lower() not in ("default", "default title")
-                            and (len(groups) > 1 or title_model is None
-                                 or model.key != title_model.key)):
-                        shown = f"{title} ({variant_title})"
-                    result.items.append(Item(shown, url_p, price, bool(live), model))
-                    _seen(result, category, shown, url_p, price, bool(live), model)
-                    count += 1
-            if len(products) < 250:
-                break
+                    product_handle = str(p.get("handle") or "")
+                    if product_handle and product_handle in seen_handles:
+                        continue    # same product in two of the category's collections
+                    # Group the variants by the model each one is, so a capacity
+                    # variant is never priced as a different model.
+                    groups: dict[str, dict] = {}
+                    for v in p.get("variants") or []:
+                        try:
+                            price = float(str(v.get("price")).replace(",", ""))
+                        except (TypeError, ValueError):
+                            continue
+                        if price <= 0:
+                            continue
+                        variant_title = str(v.get("title") or "").strip()
+                        model = _shopify_variant_model(title, variant_title, category)
+                        key = model.key if model else ""
+                        group = groups.setdefault(key, {"model": model, "pairs": []})
+                        group["pairs"].append((price, bool(v.get("available")), variant_title))
+                    if not groups:
+                        continue
+                    if category == "mac" and not any(
+                            g["model"] and g["model"].category == "mac"
+                            for g in groups.values()):
+                        continue    # mixed laptop/desktop feed: Macs only
+                    seen_handles.add(product_handle)
+                    # Handles can hold non-ASCII (Vii PC has a ™ in one); quote it.
+                    url_p = base + "/products/" + quote(product_handle, safe="-")
+                    title_model = recognize(title, category)
+                    for group in groups.values():
+                        pairs = group["pairs"]
+                        live = [(price, vt) for price, ok, vt in pairs if ok]
+                        price, variant_title = min(live) if live else min(
+                            (price, vt) for price, _ok, vt in pairs)
+                        model = group["model"]
+                        shown = title
+                        if (model and variant_title
+                                and variant_title.lower() not in ("default", "default title")
+                                and (len(groups) > 1 or title_model is None
+                                     or model.key != title_model.key)):
+                            shown = f"{title} ({variant_title})"
+                        result.items.append(Item(shown, url_p, price, bool(live), model))
+                        _seen(result, category, shown, url_p, price, bool(live), model)
+                        count += 1
+                if len(products) < 250:
+                    break
         log(shop_id, f"{category}: {count} products")
         if read_ok:
             result.complete.add(category)
