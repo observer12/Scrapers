@@ -267,13 +267,14 @@ def test_arabgamers_shopify_feed_parses_price_and_stock(tmp_path):
         f"{ARAB}/collections/graphics-cards/products.json?limit=250&page=1":
             _ag_feed([zotac, sold_out]),
     }
-    # the other five collections are empty today
+    # the other collections are empty today (mac added 2026-12-16)
     for handle in ("processor-cpu", "ram-random-access-memory",
-                   "ssd-solid-state-drive", "motherboard", "psu-power-supply"):
+                   "ssd-solid-state-drive", "motherboard", "psu-power-supply",
+                   "macbook-imac"):
         pages[f"{ARAB}/collections/{handle}/products.json?limit=250&page=1"] = _ag_feed([])
     res = run_shop("arabgamers", shop, FakeFetcher(pages), Store(tmp_path))
     assert res.errors == []
-    assert res.complete == {"gpu", "cpu", "ram", "ssd", "mb", "psu"}
+    assert res.complete == {"gpu", "cpu", "ram", "ssd", "mb", "psu", "mac"}
     by_title = {it.title: it for it in res.items}
     assert len(res.items) == 2
     zotac_item = by_title["ZOTAC GAMING GeForce RTX 5080 SOLID OC 16GB GDDR7"]
