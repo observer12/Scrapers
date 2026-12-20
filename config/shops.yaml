@@ -17,7 +17,9 @@
 #   shopify  - read a Shopify shop's public products.json feed, one collection per category
 #              (Vii PC, Arab Gamers, Dynacore, Anigma); a category may instead be
 #              {handle, product_types} to read one tracked type out of a mixed
-#              collection (Brightstar)
+#              collection (Brightstar), or a list of handles when it spans
+#              several collections (mac: laptop + desktop + mini-PC feeds,
+#              recognised Macs only)
 #
 # Optional per shop:  engine: browser  -> connect the way Chrome does (free curl_cffi
 # library). Use it for shops that answer "403 Forbidden" to the normal engine.
@@ -91,6 +93,9 @@ shops:
       ssd: https://www.skyland.com.bd/component/ssd
       mb: https://www.skyland.com.bd/component/motherboard
       psu: https://www.skyland.com.bd/component/power-supply
+      mac:   # probed 2026-12-18/20: 19 MacBooks listed, titles name chip/RAM/storage; mini listed, 0 in stock
+        - https://www.skyland.com.bd/apple-macbook
+        - https://www.skyland.com.bd/mac-mini
 
   pchouse:
     name: PC House
@@ -108,6 +113,10 @@ shops:
       ssd: https://www.pchouse.com.bd/internal-ssd
       mb: https://www.pchouse.com.bd/motherboard
       psu: https://www.pchouse.com.bd/power-supply
+      mac:   # probed 2026-12-18/20: 12 MacBooks in stock, 4 Mac minis listed (0 in stock); short titles, so read detail pages
+        - https://www.pchouse.com.bd/apple-laptop
+        - https://www.pchouse.com.bd/apple-mac-mini
+    detail_categories: [mac]
 
   pcbstore:
     name: PCB Store
@@ -125,6 +134,9 @@ shops:
       ssd: https://www.pcbstore.com.bd/pc-components/ssd
       mb: https://www.pcbstore.com.bd/pc-components/motherboard
       psu: https://www.pcbstore.com.bd/pc-components/power-supply
+      mac:   # probed 2026-12-18/20: 10 MacBooks + Mac minis listed, all out of stock; added so restocks are caught
+        - https://pcbstore.com.bd/laptop/all-laptop/macbook
+        - https://pcbstore.com.bd/desktop-pc/mac-mini
 
   binarylogic:
     name: Binary Logic
@@ -142,6 +154,8 @@ shops:
       ssd: https://www.binarylogic.com.bd/solid-state-drive
       mb: https://www.binarylogic.com.bd/motherboard
       psu: https://www.binarylogic.com.bd/power-supply
+      mac: https://binarylogic.com.bd/apple   # probed 2026-12-18/20: 2 old Intel MacBook Airs, both out of stock (Intel is never recognised); future-proofing only
+    detail_categories: [mac]
 
   globalbrand:
     name: Global Brand
@@ -158,6 +172,8 @@ shops:
       ssd: https://www.globalbrand.com.bd/components/ssd
       mb: https://www.globalbrand.com.bd/components/motherboard
       psu: https://www.globalbrand.com.bd/components/power-supply
+      mac: https://www.globalbrand.com.bd/apple   # probed 2026-12-18/20: 5 MacBooks + 2 iMacs priced, sampled all out of stock; titles omit chip/RAM and stock is only on the detail page
+    detail_categories: [mac]
 
   mdcomputers:
     name: MDComputers
@@ -376,7 +392,11 @@ shops:
       ssd: ssd-solid-state-drive
       mb: motherboard
       psu: psu-power-supply
-      mac: macbook-imac   # collection exists but was empty 2026-12-16; ready when stocked
+      # All three Apple collections exist but were empty 2026-12-16 and
+      # 2026-12-20 (collections.json verified); macbook-imac names no
+      # mini/Studio, so macbook + apple-products are read too, recognised
+      # Macs only, ready the day a mini/Studio/iMac is filed there.
+      mac: [macbook-imac, macbook, apple-products]
     # Added 2026-11-27, REPLACING Gear-up (gear-up.me): Gear-up was never
     # validated live — from the validation VM both Fetcher engines are
     # refused at connection level, and its 8 seed URLs were GPU-only.
@@ -404,7 +424,10 @@ shops:
     # these six suffixes are ever downloaded. Verified 2026-12-16 from
     # this VM: robots 200 (Allow: /, /api/ disallowed), sitemap 913 URLs
     # of which 232 tracked (gpu 82, cpu 20, ram 21, ssd 9, mb 51, psu 49;
-    # no Macs listed) and the rest cases/cooling/pre-builts/peripherals,
+    # no Macs listed, re-checked 2026-12-18: 925 URLs, still none -- the
+    # suffix filter also keeps MacBook/iMac/Mac mini/Mac Studio slugs, so
+    # a Mac is read the day one is listed) and the rest cases/cooling/
+    # pre-builts/peripherals,
     # which the suffix filter refuses before any page is read. One
     # category page + one product page per category probed: all 200,
     # JSON-LD Product offers carry AED price + InStock (e.g. MSI RTX
@@ -471,6 +494,7 @@ shops:
       ssd: solid-state-drive
       mb: motherboards
       psu: power-supply
+      mac: [laptops, mini-pcs-in-uae]
     # Added 2026-12-16 (four-shops-per-country fast batch). Abu Dhabi Shopify
     # shop; verified live 2026-12-16: robots.txt allows /collections/ (the
     # crawl-delay groups are for named SEO bots, not *), each feed returns
@@ -479,8 +503,10 @@ shops:
     # page check confirmed AED pricing (RTX 5060 Ti Eagle Max AED 2,719, the
     # feed price); the "0 left" seen in page text is a CSS class (left-0),
     # not stock. The one bundle in the GPU feed (ASUS 20 Edition, AED
-    # 66,389) is rejected by recognize(). No Macs: the laptops collection
-    # (66 products) holds no MacBook/iMac/Mac mini/Mac Studio.
+    # 66,389) is rejected by recognize(). Macs added 2026-12-18: no Apple
+    # collection exists and laptops (66) + mini-pcs-in-uae (31) held no
+    # MacBook/iMac/Mac mini/Mac Studio that day, so mac reads those two
+    # feeds and keeps recognised Macs only -- ready the day one is listed.
 
   viipc:
     require_stock: true
@@ -562,6 +588,7 @@ shops:
       ssd: ssd
       mb: motherboard
       psu: psu
+      mac: [laptop, desktop, mini-pcs]
     # Added 2026-12-16 (four-shops-per-country fast batch), superseding the
     # old PDF-price-list exclusion under viipc: Dynacore (Sim Lim Square) is
     # a Shopify shop and its products.json feeds were verified live that day
@@ -570,7 +597,9 @@ shops:
     # the feed). robots.txt * group allows /collections/; the ?page=/?limit=
     # disallows sit in the adsbot-google group. Motherboard+CPU bundles
     # (product_type "MB BUNDLE") and portable/external SSDs are rejected by
-    # recognize(). No Mac collection, and no Macs in the laptop collection.
+    # recognize(). Macs added 2026-12-18: no Apple/Mac collection exists and
+    # laptop (50) + desktop (22) + mini-pcs (68) held no Mac that day, so
+    # mac reads those three feeds, recognised Macs only.
 
   allit:
     product_parser: allit
@@ -614,6 +643,7 @@ shops:
       ssd: {handle: storage, product_types: [Solid State Drive]}
       mb: {handle: pc-components, product_types: [Motherboard]}
       psu: {handle: pc-components, product_types: [Power Supply]}
+      mac: [laptop, desktop]
     # Added 2026-12-16 (four-shops-per-country fast batch). Malaysian
     # Shopify shop; verified live 2026-12-16: robots.txt allows
     # /collections/ and /products/, feeds return MYR variant prices with
@@ -623,8 +653,12 @@ shops:
     # variant-capacity expansion). Capacity often lives only in the variant
     # name (RAM 8/16/32GB, SSD 1/2/4TB) — run_shopify prices each variant
     # model separately. External/portable SSDs, enclosures and demo units
-    # are rejected by recognize(). No Macs: the laptop collection (151
-    # products) holds no MacBook/iMac/Mac mini/Mac Studio.
+    # are rejected by recognize(). Macs added 2026-12-18: laptop (151) +
+    # desktop (26) held no Mac in-collection that day; the shop does list
+    # one MacBook Neo 8GB/256GB at MYR 2,999, but its product page sits in
+    # no collection the feed can read (checked laptop/desktop/all-product),
+    # so it lands only once the shop files it under laptop/desktop. mac
+    # reads those two feeds, recognised Macs only.
 
   idealtech:
     require_stock: true
@@ -665,6 +699,9 @@ shops:
       - https://www.jib.co.th/web/product/readProduct/84366/42/VGA--ASUS-ROG-ASTRAL-GEFORCE-RTX-5090-32GB-GDDR7-BTF-OC-EDITION
       - https://www.jib.co.th/web/product/readProduct/51233
       - https://www.jib.co.th/web/product/readProduct/60349
+      # Mac seeds probed 2026-12-18 (JIB does sell Macs, in stock):
+      - https://www.jib.co.th/web/product/readProduct/84195/2449/Apple-MacBook-Air-M5-13-inch-10C-CPU-8C-GPU-16GB-512GB-SSD---Midnight
+      - https://www.jib.co.th/web/product/readProduct/87884/2564/Apple-Mac-mini-M6-12C-CPU-12C-GPU-16GB-512GB-SSD
     # Seeds refreshed 2026-11-21 (verified live, all in stock with visible
     # prices: GALAX RTX 5070 31,900 / Gigabyte RTX 5070 Eagle 32,600 /
     # Inno3D RTX 5070 Twin X2 31,400 / ASUS RTX 5060 Ti 16GB 31,500 THB).
@@ -695,6 +732,13 @@ shops:
     pages_per_day: 200
     engine: browser
     product_parser: advice
+    # Advice sells the full Mac range, but its sitemap only carries old
+    # /product/macbook/ + /product/imac/ slugs; the current /product/mac/
+    # range is missing from it (probed 2026-12-18), so seed current Mac
+    # pages explicitly. More seeds needed for Pro/mini/Studio coverage.
+    sitemap_extra_urls:
+      - https://www.advice.co.th/product/mac/macbook-air/13-6-inch-macbook-air-m5
+      - https://www.advice.co.th/product/mac/imac/24-inch-imac-m4
     # DRY-RUN PROBLEM (2026-11-20): the repo Fetcher gets HTTP 403 on the
     # sitemap from this VM in BOTH engines (homepage itself 403s too;
     # warm-up does not help). The URL is proven good by text fetch, and
@@ -822,12 +866,16 @@ shops:
     # category counts gpu 634, cpu 165, ram 540, ssd 321, mb 555,
     # psu 258 (28 feed pages/day at 100/page), sample rows in every
     # category carry INR prices + is_in_stock and recognise; a portable
-    # SSD in the SSD category is refused by recognize(). No Macs: the
-    # only Apple-category product is AirPods, MacBook chargers are
-    # accessories. Category IDs are pinned here; if the shop rebuilds
+    # SSD in the SSD category is refused by recognize(). Macs added
+    # 2026-12-18: the Apple category (2005) holds only AirPods, but the
+    # Laptop category (1580, 175 products) lists a MacBook Air M4
+    # 16GB/512GB at INR 108,018, out of stock that day -- so mac reads
+    # the Laptop category and keeps recognised Macs only (other laptops
+    # and MacBook chargers/accessories are dropped). Category IDs are
+    # pinned here; if the shop rebuilds
     # its categories the counts in status will show it. GitHub-runner
     # IP acceptance is unverified -- the first live run settles it.
-    woocommerce_categories: {gpu: 151, cpu: 33, ram: 175, ssd: 217, mb: 362, psu: 427}
+    woocommerce_categories: {gpu: 151, cpu: 33, ram: 175, ssd: 217, mb: 362, psu: 427, mac: 1580}
     max_pages: 10   # per category; biggest (gpu 634) needs 7
 
   onlyssd:

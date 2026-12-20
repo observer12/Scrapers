@@ -114,7 +114,7 @@ def test_uae_snippet_loads_as_valid_shop_config():
         "ssd": "ssd-solid-state-drive",
         "mb": "motherboard",
         "psu": "psu-power-supply",
-        "mac": "macbook-imac",
+        "mac": ["macbook-imac", "macbook", "apple-products"],
     }
     # GCC Gaming PC (added 2026-12-16): sitemap, strict category suffixes.
     gcc = shops["gccgamingpc"]
@@ -145,7 +145,8 @@ def test_uae_snippet_passes_config_validation(tmp_path):
     assert anigma["home"] == "https://www.anigma.com"
     assert anigma["categories"] == {"gpu": "gpu", "cpu": "cpus", "ram": "rams",
                                     "ssd": "solid-state-drive", "mb": "motherboards",
-                                    "psu": "power-supply"}
+                                    "psu": "power-supply",
+                                    "mac": ["laptops", "mini-pcs-in-uae"]}
     assert anigma["require_stock"] is True
     assert micro["page_param"] == "page"  # live pages use ?page=2, ?page=3, ...
 
@@ -266,13 +267,14 @@ def test_arabgamers_shopify_feed_parses_price_and_stock(tmp_path):
         f"{ARAB}/collections/graphics-cards/products.json?limit=250&page=1":
             _ag_feed([zotac, sold_out]),
     }
-    # the other five collections are empty today
+    # the other collections are empty today (mac added 2026-12-16)
     for handle in ("processor-cpu", "ram-random-access-memory",
-                   "ssd-solid-state-drive", "motherboard", "psu-power-supply"):
+                   "ssd-solid-state-drive", "motherboard", "psu-power-supply",
+                   "macbook-imac", "macbook", "apple-products"):
         pages[f"{ARAB}/collections/{handle}/products.json?limit=250&page=1"] = _ag_feed([])
     res = run_shop("arabgamers", shop, FakeFetcher(pages), Store(tmp_path))
     assert res.errors == []
-    assert res.complete == {"gpu", "cpu", "ram", "ssd", "mb", "psu"}
+    assert res.complete == {"gpu", "cpu", "ram", "ssd", "mb", "psu", "mac"}
     by_title = {it.title: it for it in res.items}
     assert len(res.items) == 2
     zotac_item = by_title["ZOTAC GAMING GeForce RTX 5080 SOLID OC 16GB GDDR7"]

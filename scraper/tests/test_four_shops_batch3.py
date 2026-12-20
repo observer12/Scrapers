@@ -1,8 +1,9 @@
 """GCC Gaming PC (UAE) + PrimeABGB reactivation (India), 2026-12-16.
 
-Both shops are strict-scope: only GPU, CPU, RAM, SSD, motherboard and PSU
-are ever requested (neither sells Macs -- GCC's sitemap has none, and
-PrimeABGB's only Apple-category product is AirPods).
+Both shops are strict-scope: only GPU, CPU, RAM, SSD, motherboard, PSU
+and Macs are ever requested. Macs were added 2026-12-18: GCC's sitemap
+still lists none (Mac slugs are now kept by the suffix filter), and
+PrimeABGB's MacBook Air sits in its Laptop category, not Apple.
 
 GCC Gaming PC: sitemap method with ``sitemap_suffixes`` -- every product
 slug ends with its category, so cases/cooling/pre-builts are refused from
@@ -64,6 +65,8 @@ GCC_SITEMAP = """<?xml version="1.0" encoding="UTF-8"?>
   <url><loc>https://gccgamingpc.com/en/product/deepcool-ak620-digital-pro-cooling</loc></url>
   <url><loc>https://gccgamingpc.com/en/gaming-pcs/gcc-haven-ryzen-7-9800x3d-rtx-5080-pre-built-pcs</loc></url>
   <url><loc>https://gccgamingpc.com/en/product/havit-ms966-gaming-mouse-black-mice</loc></url>
+  <url><loc>https://gccgamingpc.com/en/product/apple-macbook-air-13-m4-16gb-512gb-laptops</loc></url>
+  <url><loc>https://gccgamingpc.com/en/product/tomtoc-sleeve-for-macbook-14-accessories</loc></url>
 </urlset>
 """
 
@@ -83,17 +86,22 @@ def test_gcc_sitemap_reads_only_tracked_categories(tmp_path):
         # Brand only in the slug; title alone does not recognise.
         "b860-tomahawk": _gcc_product("MAG B860 TOMAHAWK WIFI", 983),
         "fury-gd-850w": _gcc_product("FURY GD 850W 80 Plus GOLD MODULAR", 475),
+        "macbook-air": _gcc_product("Apple MacBook Air 13 M4 16GB 512GB", 4299),
     })
     res = run_shop("gccgamingpc", GCC_SHOP, fetcher, Store(tmp_path))
 
     assert res.errors == []
-    # Strict scope: case, cooler, pre-built and mouse pages never requested.
+    # Strict scope: case, cooler, pre-built, mouse and Mac-accessory pages
+    # never requested; a Mac slug is kept even without a tracked suffix.
     for url in fetcher.asked:
-        assert "en-products.xml" in url or url.endswith(
+        assert "en-products.xml" in url or "macbook-air" in url or url.endswith(
             tuple(GCC_SHOP["sitemap_suffixes"])), url
+    assert not any("sleeve" in url for url in fetcher.asked)
     by_key = {i.model.key: i for i in res.items if i.model}
     assert set(by_key) == {"rtx-5070-ti-16gb", "msi-mag-b860-tomahawk-wifi",
-                           "xigmatek-fury-gd-gold-850w"}
+                           "xigmatek-fury-gd-gold-850w",
+                           "macbook-air-13-m4-16gb-512gb"}
+    assert by_key["macbook-air-13-m4-16gb-512gb"].price == 4299.0
     assert by_key["msi-mag-b860-tomahawk-wifi"].price == 983.0
     assert by_key["xigmatek-fury-gd-gold-850w"].price == 475.0
     assert all(i.in_stock and i.price > 0 for i in by_key.values())
@@ -115,7 +123,7 @@ PRIME_SHOP = {
     "home": "https://www.primeabgb.com", "runner": "github",
     "require_stock": True,
     "woocommerce_categories": {"gpu": 151, "cpu": 33, "ram": 175,
-                               "ssd": 217, "mb": 362, "psu": 427},
+                               "ssd": 217, "mb": 362, "psu": 427, "mac": 1580},
     "max_pages": 10,
 }
 
@@ -159,15 +167,22 @@ def test_primeabgb_reads_only_tracked_categories(tmp_path):
         ]),
         "category=427": json.dumps([
             _woo_row("Adata XPG Pylon 550W Bronze SMPS", 4030)]),
+        # Macs live in the mixed Laptop category: only recognised Macs land.
+        "category=1580": json.dumps([
+            _woo_row("Apple MacBook Air (Apple M4 Chip/16 GB/512 GB SSD) "
+                     "13.6 inch", 108018, in_stock=False),
+            _woo_row("MSI Modern 14 Laptop Intel Core i5 16GB 512GB", 52990),
+            _woo_row("Cadyce 87W USB C Macbook Charger CA-CPA87", 2499),
+        ]),
     }
     fetcher = FakeFetcher(pages)
     res = run_shop("primeabgb", PRIME_SHOP, fetcher, Store(tmp_path))
 
     assert res.errors == []
-    # Strict scope: every request is one of the six tracked categories.
-    assert len(fetcher.asked) == 6
+    # Strict scope: every request is one of the tracked categories.
+    assert len(fetcher.asked) == 7
     assert all("category=" in url for url in fetcher.asked)
-    assert res.complete == {"gpu", "cpu", "ram", "ssd", "mb", "psu"}
+    assert res.complete == {"gpu", "cpu", "ram", "ssd", "mb", "psu", "mac"}
     recognised = [i for i in res.items if i.model]
     keys = [i.model.key for i in recognised]
     assert keys.count("rtx-5060-ti-8gb") == 1          # deduped
@@ -177,7 +192,12 @@ def test_primeabgb_reads_only_tracked_categories(tmp_path):
     oos = [i for i in recognised if i.model.key == "rtx-5080-16gb"]
     assert oos and oos[0].in_stock is False            # stock signal kept
     assert {i.model.category for i in recognised} == {
-        "gpu", "cpu", "ram", "ssd", "mb", "psu"}
+        "gpu", "cpu", "ram", "ssd", "mb", "psu", "mac"}
+    macs = [i for i in recognised if i.model.category == "mac"]
+    assert [i.model.key for i in macs] == ["macbook-air-13-m4-16gb-512gb"]
+    assert macs[0].price == 108018 and macs[0].in_stock is False
+    assert not any("MSI Modern" in i.title or "Charger" in i.title
+                   for i in res.items)
 
 
 def test_primeabgb_category_failure_is_reported_not_fatal(tmp_path):
@@ -187,7 +207,7 @@ def test_primeabgb_category_failure_is_reported_not_fatal(tmp_path):
     # Other categories 404: errors recorded, gpu still lands, and only
     # the category read in full is marked complete.
     assert res.complete == {"gpu"}
-    assert len(res.errors) == 5
+    assert len(res.errors) == 6
     assert any(i.model and i.model.key == "rtx-5060-ti-8gb" for i in res.items)
 
 
@@ -202,14 +222,14 @@ def test_batch3_shop_config_is_pinned():
     assert set(gcc["sitemap_suffixes"]) == {
         "-graphics-cards", "-processors", "-memory",
         "-storage", "-motherboards", "-power-supplies"}
-    assert "categories" not in gcc  # no Mac category: the shop lists none
+    assert "categories" not in gcc  # Macs come through the sitemap slug rule
 
     prime = shops["primeabgb"]
     assert (prime["method"], prime["region"], prime["currency"],
             prime["runner"]) == ("woocommerce", "in", "INR", "github")
     assert prime["woocommerce_categories"] == {
-        "gpu": 151, "cpu": 33, "ram": 175, "ssd": 217, "mb": 362, "psu": 427}
-    assert "mac" not in prime["woocommerce_categories"]
+        "gpu": 151, "cpu": 33, "ram": 175, "ssd": 217, "mb": 362, "psu": 427,
+        "mac": 1580}   # Laptop category; recognised Macs only
 
 
 def test_slug_fallback_never_turns_a_whole_pc_into_its_gpu():

@@ -981,6 +981,11 @@ def strip_condition(title: str) -> str:
 def guess_category(title: str) -> str | None:
     """For shops whose listings carry no category: what kind of part a title most likely names."""
     t = clean(title)
+    # A Mac names its RAM/storage ("MacBook Air M4 16GB/512GB SSD"), so it
+    # must be claimed before the SSD/RAM rules below; an accessory or a part
+    # FOR a Mac ("16GB RAM for MacBook", "MacBook sleeve") is not a Mac.
+    if re.search(r"\b(?:macbook|imac)\b|mac mini|mac studio", t) and not _blocked(t, NOT_A_MAC, base=()):
+        return "mac"
     if _gpu_chip(t) and not _has(t, "laptop", "notebook"):
         return "gpu"
     if re.search(r"ryzen\s?[3579]\s?\d{4}|core\s?i[3579][\s-]?\d{4,5}|core ultra|pentium|celeron|athlon|threadripper", t):
@@ -1015,7 +1020,9 @@ def recognize(title: str, category: str | None = None, allow_used: bool = False)
     if category != "mac" and all(p.search(title) for p in _WHOLE_PC_SPEC):
         return None
     if allow_used:
-        title = strip_condition(re.sub(r"\b(refurbished|refurb|renewed|recertified|open[- ]box|like new)\b", " ", title, flags=re.I))
+        title = strip_condition(re.sub(
+            r"\b(refurbished|refurb|renewed|recertified|open[- ]box|like new|used|pre[- ]owned|second[- ]hand)\b",
+            " ", title, flags=re.I))
     m = None
     if category:
         m = BY_CATEGORY[category](title, hinted=True)
