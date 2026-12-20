@@ -96,8 +96,8 @@ PCT_CATEGORIES = {"gpu": "https://www.pcthemes.com.sg/video-card-graphics-card",
 
 def test_singapore_configs_load(tmp_path):
     shops = _singapore_shops()
-    assert set(shops) == {"viipc", "pcthemes", "dynacore"}, \
-        f"expected viipc + pcthemes + dynacore, got {sorted(shops)}"
+    assert set(shops) == {"viipc", "pcthemes", "dynacore", "istudiosg", "switchsg"}, \
+        f"expected SG component + Mac-only shops, got {sorted(shops)}"
     root = tmp_path
     (root / "config").mkdir()
     (root / "config" / "shops.yaml").write_text(
@@ -133,7 +133,8 @@ def test_dynacore_is_configured_via_its_shopify_feed():
         ("shopify", "sg", "SGD", "github", "browser")
     assert dynacore["home"] == "https://dynacoretech.com"
     assert dynacore["categories"] == {"gpu": "gpu", "cpu": "cpu", "ram": "ram",
-                                      "ssd": "ssd", "mb": "motherboard", "psu": "psu"}
+                                      "ssd": "ssd", "mb": "motherboard", "psu": "psu",
+                                      "mac": ["laptop", "desktop", "mini-pcs"]}
     assert dynacore["require_stock"] is True
 
 
