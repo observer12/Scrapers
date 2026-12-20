@@ -263,6 +263,27 @@ def test_sitemap_shop_reads_part_pages_only(tmp_path):
     assert fetcher2.asked[0].endswith("gigabyte-geforce-rtx-5060-windforce-oc-8gb-graphics-card")
 
 
+def test_listing_category_ending_in_404_is_complete(tmp_path):
+    """A single-page Mac category answers page 2 with 404 (PC House, PCB
+    Store): the category is finished, not failed."""
+    from pcgraph.http import FetchError
+
+    class NotFoundFetcher(FakeFetcher):
+        def get(self, url, check_robots=True):
+            if "page=2" in url:
+                raise FetchError(f"HTTP 404 for {url}", status=404)
+            return super().get(url, check_robots)
+
+    shop = {"method": "listing", "currency": "BDT", "page_param": "page", "max_pages": 5,
+            "categories": {"mac": "https://shop.test/apple-laptop"}}
+    page = ('<html><body><div class="p-item"><h4><a href="https://shop.test/macbook-air">'
+            'Apple MacBook Air 13" M4 16GB/512GB</a></h4>'
+            '<p>145,000৳</p><p>In Stock</p></div></body></html>')
+    res = run_shop("x", shop, NotFoundFetcher({"https://shop.test/apple-laptop": page}), Store(tmp_path))
+    assert res.errors == [] and "mac" in res.complete
+    assert cheapest(res, "macbook-air-13-m4-16gb-512gb") == 145000
+
+
 def test_blocked_and_broken_pages_are_reported_not_fatal(tmp_path):
     shop = {"method": "listing", "currency": "BDT", "max_pages": 2,
             "categories": {"gpu": "https://shop.test/gpu"}}
@@ -623,6 +644,70 @@ def test_used_titles_recognised_only_when_allowed():
     from pcgraph.models import guess_category
     assert guess_category("MSI RX 6700 XT Mech 2X 12GB [Pre-owned]") == "gpu"
     assert guess_category("Antec G850 850W 80 Plus Gold Semi Modular Power Supply [pre owned]") == "psu"
+
+def test_guess_category_claims_macs_not_mac_accessories():
+    from pcgraph.models import guess_category
+    assert guess_category('Apple MacBook Air 13" M4 16GB/512GB SSD') == "mac"
+    assert guess_category("Apple Mac mini M4 16GB RAM 256GB SSD") == "mac"
+    assert guess_category("Apple iMac 24 M4 16GB/256GB") == "mac"
+    # A part or accessory FOR a Mac keeps its own category / none.
+    assert guess_category("16GB DDR4 3200MHz RAM for MacBook") == "ram"
+    assert guess_category("Tomtoc Sleeve for MacBook 14") is None
+    # A used Mac is recognised only as used stock, however it is worded.
+    assert recognize("Used Apple MacBook Air 13 M2 8GB/256GB", "mac") is None
+    assert recognize("Used Apple MacBook Air 13 M2 8GB/256GB", "mac",
+                     allow_used=True).key == "macbook-air-13-m2-8gb-256gb"
+
+
+def test_whole_feed_shops_recognise_macs(tmp_path):
+    """PC Palace (WooCommerce whole feed) and Tech Monster (Saleecom) sell no
+    Macs today, but a Mac in either feed must be recognised -- new stock as a
+    new Mac, pre-owned stock only as a used Mac -- and a Mac accessory must
+    never become one."""
+    import json
+    mac_title = 'Apple MacBook Air 13" M4 16GB/512GB SSD'
+    woo = {"method": "woocommerce", "currency": "BDT", "home": "https://pcpalacebd.com"}
+    rows = [
+        {"name": mac_title, "categories": [{"name": "Laptop"}], "permalink": "https://pcpalacebd.com/p/mac",
+         "is_in_stock": True, "prices": {"price": "145000", "currency_minor_unit": 0}},
+        {"name": "Tomtoc Sleeve for MacBook 14", "categories": [{"name": "Accessories"}],
+         "permalink": "https://pcpalacebd.com/p/sleeve", "is_in_stock": True,
+         "prices": {"price": "1500", "currency_minor_unit": 0}},
+    ]
+    res = run_shop("pcpalace", woo, FakeFetcher(
+        {"https://pcpalacebd.com/wp-json/wc/store/v1/products": json.dumps(rows)}), Store(tmp_path))
+    macs = [it for it in res.items if it.model and it.model.category == "mac"]
+    assert [(it.model.key, it.price, it.in_stock, it.used) for it in macs] == [
+        ("macbook-air-13-m4-16gb-512gb", 145000.0, True, False)]
+    assert not any(it.model for it in res.items if "Sleeve" in it.title)
+
+    saleecom = {"method": "saleecom", "currency": "BDT", "home": "https://techmonsterbd.com",
+                "saleecom_shop": "testshop", "product_url": "https://techmonsterbd.com/products/{slug}"}
+    feed = {"count": 1, "data": [{"name": f"[Pre-owned] {mac_title}", "slug": "macbook-air",
+                                  "salePrice": 110000, "quantity": 1, "tags": []}]}
+    detail = {"data": {"category": {"name": "Laptop"}, "productCondition": "Pre-owned"}}
+    pages = {"https://api-client.saleecom.com/api/product/get-by-slug/": json.dumps(detail),
+             "https://api-client.saleecom.com/api/product/get-all-data": json.dumps(feed)}
+    res = run_shop("techmonster", saleecom, FakeFetcher(pages), Store(tmp_path / "tm"))
+    macs = [it for it in res.items if it.model and it.model.category == "mac"]
+    assert [(it.model.key, it.price, it.in_stock, it.used) for it in macs] == [
+        ("macbook-air-13-m4-16gb-512gb", 110000.0, True, True)]
+
+
+def test_sitemap_extra_urls_survive_a_blocked_sitemap(tmp_path):
+    """Advice seeds: even when the sitemap itself cannot be read, the seeded
+    Mac pages are still read."""
+    seed = "https://www.advice.co.th/product/mac/macbook-air/13-6-inch-macbook-air-m5"
+    shop = {"method": "sitemap", "currency": "THB", "sitemap": "https://www.advice.co.th/sitemap.xml",
+            "sitemap_extra_urls": [seed]}
+    page = ("<html><head><title>MacBook Air M5</title></head><body>"
+            "<h1>Apple MacBook Air 13-inch M5 16GB/512GB</h1>"
+            "<p>Price 44,900 THB</p><p>In Stock</p></body></html>")
+    res = run_shop("advice", shop, FakeFetcher({seed: page}), Store(tmp_path))
+    assert any("sitemap" in e for e in res.errors)          # sitemap 404 is reported...
+    macs = [it for it in res.items if it.model and it.model.category == "mac"]
+    assert [it.model.key for it in macs] == ["macbook-air-13-m5-16gb-512gb"]  # ...seed still lands
+
 
 
 # ------------------------------------------------------------------ Macs
