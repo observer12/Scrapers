@@ -17,7 +17,8 @@
 #   shopify  - read a Shopify shop's public products.json feed, one collection per category
 #              (Vii PC, Arab Gamers, Dynacore, Anigma); a category may instead be
 #              {handle, product_types} to read one tracked type out of a mixed
-#              collection (Brightstar)
+#              collection (Brightstar, and the Mac-only Apple resellers reading
+#              product_type Mac out of the "all" catalog), or a list of either
 #
 # Optional per shop:  engine: browser  -> connect the way Chrome does (free curl_cffi
 # library). Use it for shops that answer "403 Forbidden" to the normal engine.
@@ -798,6 +799,119 @@ shops:
     # yield is claimed; the residential home runner's first run settles
     # whether it delivers. Macs are searched in the weekly rotation
     # only - no Mac range was verified.
+
+  # ---- Mac-only Apple resellers (added 2026-12-20). Macs only: these fill
+  # the Mac column in MY/SG/IN and do NOT count toward the four-shops goal
+  # for GPU/CPU/RAM/SSD/motherboard/PSU, which they do not sell. One shared
+  # Shopify collector: the "all" catalog feed filtered at discovery to
+  # product_type Mac (never iPhone/iPad/Watch/accessories/AppleCare),
+  # conditional prices refused (EMI/monthly, cashback-effective, student,
+  # member, rebate, deposit), priced in-stock variants only count, and a
+  # Mac whose title hides its RAM gets one cached product-page read for the
+  # selected Memory (detail_categories + max_detail_pages per run).
+  # Verified locally 2026-12-20 through the browser engine (plain requests
+  # get HTTP 403 at all five, robots.txt included, like Dynacore): robots
+  # is the standard Shopify template (Allow: /, collections/products
+  # allowed, sort/filter traps disallowed; Imagine also disallows
+  # /collections/apl-ps-*, which is never read). GitHub-runner IP
+  # acceptance is unverified -- the first real daily run settles it, and a
+  # shop counts only after that run delivers priced in-stock Macs.
+  machines:
+    require_stock: true
+    name: Machines (MY)
+    region: my
+    currency: MYR
+    home: https://www.machines.com.my
+    runner: github
+    engine: browser
+    method: shopify
+    max_pages: 10   # whole catalog 1,859 products = 8 feed pages (2026-12-20)
+    categories:
+      mac: {handle: all, product_types: [Mac]}
+    detail_categories: [mac]
+    max_detail_pages: 40
+    # Apple Premium Partner. Local probe 2026-12-20: 186 Mac-type products,
+    # 95 priced in stock (Air/Pro/Neo/iMac/mini; no Studio in stock), only
+    # 8 name RAM+storage in the title -- the rest need the cached detail
+    # read. Same title at two prices is two RAM sizes, never merged.
+
+  switchmy:
+    require_stock: true
+    name: Switch (MY)
+    region: my
+    currency: MYR
+    home: https://shop.switch.com.my
+    runner: github
+    engine: browser
+    method: shopify
+    max_pages: 13   # whole catalog 2,646 products = 11 feed pages (2026-12-20)
+    categories:
+      mac: {handle: all, product_types: [Mac]}
+    detail_categories: [mac]
+    max_detail_pages: 40
+    # Largest MY Apple reseller. Local probe 2026-12-20: 139 Mac-type
+    # products, 51 priced in stock, 5 title-recognised. "trade-in" tags on
+    # Macs are a promo beside the shelf price, not the price itself.
+
+  istudiosg:
+    require_stock: true
+    name: iStudio (SG)
+    region: sg
+    currency: SGD
+    home: https://www.istudiosg.com
+    runner: github
+    engine: browser
+    method: shopify
+    max_pages: 10   # whole catalog 1,854 products = 8 feed pages (2026-12-20)
+    categories:
+      mac: {handle: all, product_types: [Mac]}
+    detail_categories: [mac]
+    max_detail_pages: 40
+    # Largest SG Apple Premium Reseller. Local probe 2026-12-20: 108
+    # Mac-type products, 90 priced in stock (incl. Mac Studio), 17
+    # title-recognised. Case/sleeve/AppleCare Mac-titled products are
+    # other product_types and are filtered out at discovery.
+
+  switchsg:
+    require_stock: true
+    name: Switch (SG)
+    region: sg
+    currency: SGD
+    home: https://www.switch.sg
+    runner: github
+    engine: browser
+    method: shopify
+    max_pages: 7    # whole catalog 1,033 products = 5 feed pages (2026-12-20)
+    categories:
+      mac: {handle: all, product_types: [Mac]}
+    detail_categories: [mac]
+    max_detail_pages: 40
+    # Apple Authorised Reseller. Local probe 2026-12-20: 167 Mac-type
+    # products but only 1 priced in stock (MacBook Neo 256GB, S$999); the
+    # rest are listed out of stock. Kept so SG Mac coverage starts the
+    # moment stock returns; it delivers almost nothing today.
+
+  imagine:
+    require_stock: true
+    name: Imagine (IN)
+    region: in
+    currency: INR
+    home: https://www.imagineonline.store
+    runner: github
+    engine: browser
+    method: shopify
+    delay_seconds: 3   # a census visit saw HTTP 429; read gently
+    max_pages: 11   # whole catalog 2,204 products = 9 feed pages (2026-12-20)
+    categories:
+      mac: {handle: all, product_types: [Mac]}
+    detail_categories: [mac]
+    max_detail_pages: 40
+    # Apple Premium Partner (India's Mac column was empty: the four IN
+    # component shops sell no Macs). Local probe 2026-12-20: 115 Mac-type
+    # products, 50 priced in stock, 2 title-recognised. Feed variant price
+    # is the selling price; cashback-effective/EMI figures never enter it
+    # and trap titles are refused. robots disallows /collections/apl-ps-*
+    # and /pages/ -- neither is read; product pages are allowed.
 
   # ---- shops from the first PC Graph (Feb - Jul 2026). Their old prices stay on the charts.
   potakait:
