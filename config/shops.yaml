@@ -1,32 +1,3 @@
-# Where prices come from.
-#
-# The scraper reads EVERY graphics card, processor, RAM, SSD, motherboard (mb), power supply (psu) and Mac these shops sell and works
-# out the model of each one by itself (scraper/pcgraph/models.py). There is no product list.
-#
-# Every shop uses one of these methods, chosen to respect each site's robots.txt:
-#   listing  - read the shop's category pages (GPU, CPU, RAM, SSD, motherboard, PSU) page by page
-#   sitemap  - find part pages in the shop's sitemap, then read them. In-stock parts are
-#              re-checked daily, the rest in rotation (pages_per_day sets the daily limit)
-#   search   - search the shop for each model sold in Bangladesh (searches_per_day sets the limit)
-#   woocommerce / saleecom - read the shop's public product feed (every product at once;
-#              woocommerce_categories limits it to the tracked categories only)
-#   shared   - the second-hand half of another entry's feed (feed_of)
-#   archive  - not read any more; only its old prices (Feb-Jul 2026, from the first PC Graph) are shown
-#   products - read a fixed list of product URLs (config: product_urls)
-#   pricelist - track a dated merchant price list (image/PDF) by edition hash; no prices are parsed
-#   shopify  - read a Shopify shop's public products.json feed, one collection per category
-#              (Vii PC, Arab Gamers, Dynacore, Anigma); a category may instead be
-#              {handle, product_types} to read one tracked type out of a mixed
-#              collection (Brightstar, and the Mac-only Apple resellers reading
-#              product_type Mac out of the "all" catalog), or a list of either
-#
-# Optional per shop:  engine: browser  -> connect the way Chrome does (free curl_cffi
-# library). Use it for shops that answer "403 Forbidden" to the normal engine.
-#
-# Set additional_source_urls per shop for any other trusted HTTP(S) source host it uses.
-# You rarely need to edit this file. If a shop changes its website and stops
-# working, the "status" box on the site will show it, and you can fix the URLs here.
-
 user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36 pc-graph-tracker/1.0"
 delay_seconds: 1.5        # pause between two requests to the same shop
 timeout_seconds: 30
@@ -53,17 +24,13 @@ shops:
         - https://www.startech.com.bd/apple-mac-mini
         - https://www.startech.com.bd/apple-imac
         - https://www.startech.com.bd/apple-mac-studio
-    detail_categories: [mac]   # Mac listings don't name RAM/storage: read each product page
+    detail_categories: [mac]
 
   ryans:
     name: Ryans
     region: bd
     currency: BDT
     home: https://www.ryans.com
-    # Category pages answer 403 since 1 Dec 2026 (GitHub runner, Hostever, and the
-    # browser engine alike), so read the product pages from the sitemap instead, the
-    # way TechLand works. Every product page is read, so Mac names come from the page
-    # itself; about 1,000 requests a day instead of about 25.
     method: sitemap
     sitemap: https://www.ryans.com/sitemap.xml
     pages_per_day: 1200
@@ -73,7 +40,7 @@ shops:
     region: bd
     currency: BDT
     home: https://www.techlandbd.com
-    method: sitemap        # robots.txt forbids page 2+ of category pages
+    method: sitemap
     sitemap: https://www.techlandbd.com/sitemap.xml
     pages_per_day: 1200
 
@@ -82,7 +49,7 @@ shops:
     region: bd
     currency: BDT
     home: https://www.skyland.com.bd
-    runner: home             # 2026-12-20: GitHub/VM requests get 403/closed; home runner settles it
+    runner: home
     engine: browser
     method: listing
     page_param: page
@@ -94,7 +61,7 @@ shops:
       ssd: https://www.skyland.com.bd/component/ssd
       mb: https://www.skyland.com.bd/component/motherboard
       psu: https://www.skyland.com.bd/component/power-supply
-      mac:   # probed 2026-12-18/20: 19 MacBooks listed, titles name chip/RAM/storage; mini listed, 0 in stock
+      mac:
         - https://www.skyland.com.bd/apple-macbook
         - https://www.skyland.com.bd/mac-mini
 
@@ -104,7 +71,7 @@ shops:
     currency: BDT
     home: https://www.pchouse.com.bd
     method: listing
-    engine: browser          # refuses plain requests (403)
+    engine: browser
     page_param: page
     max_pages: 20
     categories:
@@ -114,7 +81,7 @@ shops:
       ssd: https://www.pchouse.com.bd/internal-ssd
       mb: https://www.pchouse.com.bd/motherboard
       psu: https://www.pchouse.com.bd/power-supply
-      mac:   # probed 2026-12-18/20: 12 MacBooks in stock, 4 Mac minis listed (0 in stock); short titles, so read detail pages
+      mac:
         - https://www.pchouse.com.bd/apple-laptop
         - https://www.pchouse.com.bd/apple-mac-mini
     detail_categories: [mac]
@@ -127,7 +94,7 @@ shops:
     method: listing
     engine: browser
     page_param: page
-    max_pages: 30            # 12 products per page
+    max_pages: 30
     categories:
       gpu: https://www.pcbstore.com.bd/pc-components/graphics-card
       cpu: https://www.pcbstore.com.bd/pc-components/processor
@@ -135,7 +102,7 @@ shops:
       ssd: https://www.pcbstore.com.bd/pc-components/ssd
       mb: https://www.pcbstore.com.bd/pc-components/motherboard
       psu: https://www.pcbstore.com.bd/pc-components/power-supply
-      mac:   # probed 2026-12-18/20: 10 MacBooks + Mac minis listed, all out of stock; added so restocks are caught
+      mac:
         - https://pcbstore.com.bd/laptop/all-laptop/macbook
         - https://pcbstore.com.bd/desktop-pc/mac-mini
 
@@ -155,7 +122,7 @@ shops:
       ssd: https://www.binarylogic.com.bd/solid-state-drive
       mb: https://www.binarylogic.com.bd/motherboard
       psu: https://www.binarylogic.com.bd/power-supply
-      mac: https://binarylogic.com.bd/apple   # probed 2026-12-18/20: 2 old Intel MacBook Airs, both out of stock (Intel is never recognised); future-proofing only
+      mac: https://binarylogic.com.bd/apple
     detail_categories: [mac]
 
   globalbrand:
@@ -164,7 +131,7 @@ shops:
     currency: BDT
     home: https://www.globalbrand.com.bd
     method: listing
-    page_param: page         # robots.txt allows only the first page of each category
+    page_param: page
     max_pages: 5
     categories:
       gpu: https://www.globalbrand.com.bd/components/graphics-card
@@ -173,7 +140,7 @@ shops:
       ssd: https://www.globalbrand.com.bd/components/ssd
       mb: https://www.globalbrand.com.bd/components/motherboard
       psu: https://www.globalbrand.com.bd/components/power-supply
-      mac: https://www.globalbrand.com.bd/apple   # probed 2026-12-18/20: 5 MacBooks + 2 iMacs priced, sampled all out of stock; titles omit chip/RAM and stock is only on the detail page
+      mac: https://www.globalbrand.com.bd/apple
     detail_categories: [mac]
 
   mdcomputers:
@@ -192,7 +159,6 @@ shops:
       mb: https://mdcomputers.in/catalog/motherboard
       psu: https://mdcomputers.in/catalog/power-supply
 
-  # ---- Apple shops (Macs only)
   applegadgets:
     name: Apple Gadgets
     region: bd
@@ -207,7 +173,7 @@ shops:
         - https://www.applegadgetsbd.com/category/mac-mini
         - https://www.applegadgetsbd.com/category/imac
         - https://www.applegadgetsbd.com/category/mac-studio
-    detail_categories: [mac]   # each product page lists its configurations with their own prices
+    detail_categories: [mac]
 
   gadgetandgear:
     name: Gadget & Gear
@@ -215,10 +181,10 @@ shops:
     currency: BDT
     home: https://gadgetandgear.com
     method: listing
-    engine: browser            # refuses plain requests (403)
+    engine: browser
     page_param: page
     max_pages: 3
-    warranty: official         # Apple Authorized Reseller in Bangladesh
+    warranty: official
     categories:
       mac:
         - https://gadgetandgear.com/category/macbook
@@ -226,17 +192,13 @@ shops:
         - https://gadgetandgear.com/category/imac
         - https://gadgetandgear.com/category/mac-studio
 
-  # ---- Shops that sell new and second-hand parts. Their product feed is read once. A listing counts
-  # as new only if nothing suggests an owner: not the title ("[pre owned]"), category, tags, description
-  # ("Condition: pre owned", "health report", "warranty remaining") or a shop warranty of 6 months or
-  # less. New stock counts as a Bangladeshi price; used stock goes to the "_used" entry (Used (BD) market).
   pcpalace:
     name: PC Palace
     region: bd
     currency: BDT
     home: https://pcpalacebd.com
-    method: woocommerce                 # WooCommerce Store API
-    skip_categories: [pre order]        # pre-order prices are not stock
+    method: woocommerce
+    skip_categories: [pre order]
 
   pcpalace_used:
     name: PC Palace (used)
@@ -251,8 +213,8 @@ shops:
     region: bd
     currency: BDT
     home: https://techmonsterbd.com
-    method: saleecom                    # Saleecom shop platform, public product API
-    saleecom_shop: 68e9524aeea7e36ac90d3a85      # from https://techmonsterbd.com/shop-settings.json
+    method: saleecom
+    saleecom_shop: 68e9524aeea7e36ac90d3a85
     product_url: "https://techmonsterbd.com/products/{slug}"
 
   techmonster_used:
@@ -263,20 +225,18 @@ shops:
     method: shared
     feed_of: techmonster
 
-  # ---- US prices. Newegg and Amazon turn away GitHub's servers, so they are read once a day
-  # from our own hosting by a cron job ("runner: home", scripts/run_home.sh). GitHub skips them.
   newegg:
     name: Newegg
     region: intl
     currency: USD
     home: https://www.newegg.com
     runner: home
-    engine: browser          # Newegg turns away plain requests (403)
+    engine: browser
     method: search
     search_url: "https://www.newegg.com/p/pl?d={query}"
     every_day: [gpu, cpu, mac]   # every one of these, every day
     others_every: 7          # every other part at least once a week
-    searches_per_day: 450    # upper limit (today about 420 searches, half an hour)
+    searches_per_day: 450
     delay_seconds: 4
 
   amazon:
@@ -284,8 +244,8 @@ shops:
     region: intl
     currency: USD
     home: https://www.amazon.com
-    runner: home             # GitHub's servers get a bot check; our hosting gets real results
-    method: search           # plain requests work from our hosting (the browser engine got a short page)
+    runner: home
+    method: search
     parser: amazon
     search_url: "https://www.amazon.com/s?k={query}"
     every_day: [gpu, cpu, mac]
@@ -293,15 +253,6 @@ shops:
     searches_per_day: 450
     delay_seconds: 4
 
-  # ---- Regional shops (issue #21). All run on the home runner only
-  # (runner: home, scripts/run_home.sh); GitHub skips them. Prices are
-  # recorded in native currency; dated conversion to BDT uses data/fx.json
-  # (AED/SGD/MYR/THB quotes land once the FX job runs with the new code).
-  # RUNNER HISTORY: Vedant, Microless and ALL IT were briefly on GitHub
-  # Actions (commit 9842c38d, 27 Nov 2026) so the Actions runner could
-  # collect regional data; Jolly moved them back to home the same day —
-  # the Actions free allowance was exhausted (2,060/2,000 min in Nov 2026)
-  # and he will not pay, so NO regional shop uses Actions minutes.
   vedant:
     require_stock: true
     name: Vedant Computers
@@ -313,11 +264,6 @@ shops:
     sitemap: https://www.vedantcomputers.com/index.php?route=extension/feed/google_sitemap
     pages_per_day: 200
     max_minutes: 30
-    # robots.txt disallows ?page=/?sort=/?limit=, so discovery goes through
-    # the OpenCart google_sitemap feed (5,377 URLs, 2,422 part-looking).
-    # Pilot budget: 200 part pages/day (~5 min); raise after the pilot.
-    # Verified 2026-11-20: 20 listings, 20 recognised, 0 problems in the
-    # dry-run; 19 of the first 20 were out of stock (genuine, spot-checked).
 
   computech:
     require_stock: true
@@ -330,19 +276,6 @@ shops:
     sitemap: https://computechstore.in/sitemap.xml
     pages_per_day: 300
     max_minutes: 30
-    # Added 2026-12-16 (four-shops batch 2). robots.txt disallows every
-    # query-string URL (/*?*), so listing pagination (?page=) and the
-    # sitemap index's ?p=2/?p=3 product children are all off limits; the
-    # declared sitemap's first product child (clean path) alone held
-    # 10,000 product URLs, 1,924 part-looking by slug (GPU/CPU/RAM/SSD/
-    # motherboard/PSU/Mac only - the slug filter drops the rest), read in
-    # rotation like Vedant. Coverage is therefore partial until the shop
-    # serves clean-path child sitemaps. Verified live 2026-12-16 from the
-    # VM: robots/sitemap/category/product all 200; GPU category page 1
-    # gave 20 listings, 14 recognised, all in stock; a GPU product page
-    # read 63,799 INR in stock and a MacBook Air M4 page 89,399 INR
-    # genuinely out of stock (JSON-LD OutOfStock), so require_stock
-    # keeps placeholder/unconfirmed offers off the charts.
 
   microless:
     require_stock: true
@@ -353,9 +286,7 @@ shops:
     runner: home
     method: listing
     page_param: page
-    max_pages: 9   # the site refuses page 10 and deeper with 403 (verified 2026-11-21:
-                   # page 9 is 200, pages 10/11 are 403), so 9 is the most it serves;
-                   # mb/psu therefore cover ~216 of ~370 listings each
+    max_pages: 9
     categories:
       gpu: https://uae.microless.com/graphic_cards/
       cpu: https://uae.microless.com/cpus/
@@ -366,15 +297,6 @@ shops:
       mac:
         - https://uae.microless.com/laptops/l/?query=macbook
         - https://uae.microless.com/desktop-pcs/apple/b/l/
-    # Verified 2026-11-20: all six category URLs load; dry-run 329 listings,
-    # 282 recognised, 0 problems. Category totals: gpu 200, cpu 135, ram 203,
-    # ssd 159, mb 371, psu 366 at 24/page. Re-verified 2026-11-21: 1,059
-    # listings, 806 recognised, 0 problems at max_pages 9 — the site refuses
-    # page 10+ with 403, so mb/psu cover ~216 of ~370 each (16 pages would
-    # be needed for full coverage, but the site will not serve them). NOTE:
-    # the parser records no seller — every card seen live said "Fulfilled by
-    # Microless", but a third-party marketplace card would be recorded as an
-    # ordinary listing.
 
   arabgamers:
     require_stock: true
@@ -384,8 +306,7 @@ shops:
     home: https://arabgamers.ae/
     runner: github
     method: shopify
-    max_pages: 2   # 250 products per feed page; collections are small (verified
-                   # 2026-11-27: gpu 55, cpu 51, mb 31, ram 26, ssd 13, psu 13 = 189)
+    max_pages: 2
     categories:
       gpu: graphics-cards
       cpu: processor-cpu
@@ -393,22 +314,7 @@ shops:
       ssd: ssd-solid-state-drive
       mb: motherboard
       psu: psu-power-supply
-      # All three Apple collections exist but were empty 2026-12-16 and
-      # 2026-12-20 (collections.json verified); macbook-imac names no
-      # mini/Studio, so macbook + apple-products are read too, recognised
-      # Macs only, ready the day a mini/Studio/iMac is filed there.
       mac: [macbook-imac, macbook, apple-products]
-    # Added 2026-11-27, REPLACING Gear-up (gear-up.me): Gear-up was never
-    # validated live — from the validation VM both Fetcher engines are
-    # refused at connection level, and its 8 seed URLs were GPU-only.
-    # Arab Gamers is a Dubai Shopify shop; verified live 2026-11-27 from
-    # this VM: /collections.json lists all 6 handles, and each feed returns
-    # real AED variant prices + availability (gpu 55 products / 18 in
-    # stock, cpu 51/20, mb 31/27, ram 26/15, ssd 13/6, psu 13/13; e.g.
-    # ZOTAC RTX 5080 SOLID OC 8,399.00 available). Reuses run_shopify
-    # (Vii PC). robots.txt is the standard Shopify template; collections
-    # are allowed. Runner is home by Jolly's no-spend decision (Actions
-    # minutes exhausted, Nov 2026), even though the shop answers this VM.
 
   gccgamingpc:
     require_stock: true
@@ -418,26 +324,7 @@ shops:
     home: https://gccgamingpc.com/
     runner: github
     method: sitemap
-    # English product sitemap directly (the index also lists an Arabic
-    # duplicate set and /api/ is robots-disallowed, so HTML pages only).
     sitemap: https://gccgamingpc.com/sitemap/en-products.xml
-    # Strict scope: every product slug ends with its category, so only
-    # these six suffixes are ever downloaded. Verified 2026-12-16 from
-    # this VM: robots 200 (Allow: /, /api/ disallowed), sitemap 913 URLs
-    # of which 232 tracked (gpu 82, cpu 20, ram 21, ssd 9, mb 51, psu 49;
-    # no Macs listed, re-checked 2026-12-18: 925 URLs, still none -- the
-    # suffix filter also keeps MacBook/iMac/Mac mini/Mac Studio slugs, so
-    # a Mac is read the day one is listed) and the rest cases/cooling/
-    # pre-builts/peripherals,
-    # which the suffix filter refuses before any page is read. One
-    # category page + one product page per category probed: all 200,
-    # JSON-LD Product offers carry AED price + InStock (e.g. MSI RTX
-    # 5070 Ti 6,549 AED; Xigmatek Fury GD 850W 475 AED). Page titles
-    # drop the brand on boards/PSUs; the slug keeps it (see
-    # _recognize_sitemap). GitHub-runner IP acceptance is unverified --
-    # the first live run settles it. ~200 pages/day at the 1.5s delay
-    # is roughly 6+ Actions minutes/day; lower pages_per_day if
-    # December minutes need protecting (cached prices count for 7 days).
     sitemap_suffixes: ["-graphics-cards", "-processors", "-memory",
                        "-storage", "-motherboards", "-power-supplies"]
     pages_per_day: 200
@@ -453,7 +340,7 @@ shops:
     engine: browser
     method: listing
     page_param: p
-    max_pages: 5   # 20 products/page; pilot budget, raise after first run
+    max_pages: 5
     categories:
       gpu: https://gear-up.me/graphics-card.html
       cpu: https://gear-up.me/processors.html
@@ -464,19 +351,6 @@ shops:
       mac:
         - https://gear-up.me/laptops/macbook.html
         - https://gear-up.me/computers/mini-pc/mac-mini.html
-    # Re-added 2026-12-16 (four-shops batch 2) as a HOME-runner shop, not
-    # a replacement for Arab Gamers. The root store view is UAE/AED;
-    # /sar/, /bhd/, /kwd/ and /omr/ are other countries/currencies and
-    # must never be configured here (tests pin the root paths). Search-
-    # index evidence 2026-12-16: PSU category 253 items AED, MacBook
-    # 117 items (79 in stock) AED, Mac mini 11 items AED, AMD GPU /
-    # motherboard / DDR5 subcategories all priced in AED; parent
-    # category URLs follow the same Magento tree. SSD category mixes
-    # HDDs - only recognised SSD models are recorded. LIVE BLOCKER:
-    # the VM still gets HTTP 403 (robots.txt included, 2026-12-16), as
-    # in November, so no live yield is claimed; the residential home
-    # runner's first run settles whether it delivers. Do not move to
-    # GitHub until a home run produces priced in-stock listings.
 
   anigma:
     require_stock: true
@@ -486,8 +360,7 @@ shops:
     home: https://www.anigma.com
     runner: github
     method: shopify
-    max_pages: 2   # 250 products per feed page; collections are small (verified
-                   # 2026-12-16: gpu 92, cpu 51, ram 50, ssd 28, mb 75, psu 32)
+    max_pages: 2
     categories:
       gpu: gpu
       cpu: cpus
@@ -496,18 +369,6 @@ shops:
       mb: motherboards
       psu: power-supply
       mac: [laptops, mini-pcs-in-uae]
-    # Added 2026-12-16 (four-shops-per-country fast batch). Abu Dhabi Shopify
-    # shop; verified live 2026-12-16: robots.txt allows /collections/ (the
-    # crawl-delay groups are for named SEO bots, not *), each feed returns
-    # real AED variant prices + availability (in stock: gpu 92, cpu 50,
-    # ram 47, ssd 27, mb 71, psu 29; recognised 292 listings). A product
-    # page check confirmed AED pricing (RTX 5060 Ti Eagle Max AED 2,719, the
-    # feed price); the "0 left" seen in page text is a CSS class (left-0),
-    # not stock. The one bundle in the GPU feed (ASUS 20 Edition, AED
-    # 66,389) is rejected by recognize(). Macs added 2026-12-18: no Apple
-    # collection exists and laptops (66) + mini-pcs-in-uae (31) held no
-    # MacBook/iMac/Mac mini/Mac Studio that day, so mac reads those two
-    # feeds and keeps recognised Macs only -- ready the day one is listed.
 
   viipc:
     require_stock: true
@@ -517,8 +378,7 @@ shops:
     home: https://www.viipc.sg
     runner: github
     method: shopify
-    max_pages: 2   # 250 products per feed page; collections are small (verified
-                   # 2026-11-27: gpu 36, cpu 26, ram 55, ssd 25, mb 37, psu 19 = 198)
+    max_pages: 2
     categories:
       gpu: graphics-cards
       cpu: processors
@@ -526,17 +386,6 @@ shops:
       ssd: ssd-storage
       mb: motherboards
       psu: power-supplies
-    # Switched 2026-11-27 from pricelist edition tracking to real prices:
-    # Vii PC is a Shopify shop and its public products.json feed returns
-    # every product with variant prices and stock (verified live 2026-11-27:
-    # graphics-cards/products.json?limit=5 returned 5 products, e.g. ASUS
-    # PRIME RTX 5070 Ti $2,199 available=false; all six collections
-    # verified the same day). The PDF price list is retired. robots.txt
-    # allows /collections/ and /products/ (Allow: /); the feed URL uses
-    # only limit/page parameters, none of the disallowed sort/filter ones.
-    # Dynacore was deliberately NOT configured while its only list was a
-    # Google Drive PDF; it is configured below since 2026-12-16, when its
-    # Shopify products.json feed was verified instead.
 
   pcthemes:
     require_stock: true
@@ -545,14 +394,10 @@ shops:
     currency: SGD
     home: https://www.pcthemes.com.sg
     runner: github
-    engine: browser   # plain requests from this VM get a JS bot-verification
-                      # page (HTTP 200, "One moment, please...") instead of
-                      # the shop; the browser engine mimics Chrome. Whether
-                      # it passes is UNVERIFIED — the home runner settles it.
+    engine: browser
     method: listing
     page_param: page
-    max_pages: 8   # 42 products per page; the biggest category (graphics
-                   # cards) is ~150 products
+    max_pages: 8
     categories:
       gpu: https://www.pcthemes.com.sg/video-card-graphics-card
       cpu: https://www.pcthemes.com.sg/Processor
@@ -560,15 +405,6 @@ shops:
       ssd: https://www.pcthemes.com.sg/M2-Solid-State-Drives-SSD
       mb: https://www.pcthemes.com.sg/motherboard
       psu: https://www.pcthemes.com.sg/power-supply
-    # Added 2026-11-27 as the second Singapore shop (Sim Lim Square,
-    # 1 Rochor Canal Road #04-15). OpenCart shop: category pages list the
-    # title, an SGD price (sale pair = new + old) and "Sold Out" /
-    # "Pre-Order" markers, all of which the generic listing reader
-    # handles; all six category URLs verified live 2026-11-27. SSD covers
-    # M.2 NVMe only — the shop has a separate 2.5" SSD category (legacy
-    # SATA) that is not tracked. robots.txt could NOT be read from this VM
-    # (same bot-verification page as the category pages); verify it on the
-    # home runner before the first live run.
 
   dynacore:
     require_stock: true
@@ -577,11 +413,9 @@ shops:
     currency: SGD
     home: https://dynacoretech.com
     runner: github
-    engine: browser   # plain requests get 403 (verified 2026-12-16, robots.txt
-                      # included); the browser engine is answered normally
+    engine: browser
     method: shopify
-    max_pages: 2   # 250 products per feed page (verified 2026-12-16: gpu 10,
-                   # cpu 21, ram 13, ssd 84, mb 168, psu 155)
+    max_pages: 2
     categories:
       gpu: gpu
       cpu: cpu
@@ -590,17 +424,6 @@ shops:
       mb: motherboard
       psu: psu
       mac: [laptop, desktop, mini-pcs]
-    # Added 2026-12-16 (four-shops-per-country fast batch), superseding the
-    # old PDF-price-list exclusion under viipc: Dynacore (Sim Lim Square) is
-    # a Shopify shop and its products.json feeds were verified live that day
-    # through the browser engine (in stock: gpu 10, cpu 14, ram 12, ssd 53,
-    # mb 136, psu 88; recognised 258 in-stock listings; product page $959.00 matches
-    # the feed). robots.txt * group allows /collections/; the ?page=/?limit=
-    # disallows sit in the adsbot-google group. Motherboard+CPU bundles
-    # (product_type "MB BUNDLE") and portable/external SSDs are rejected by
-    # recognize(). Macs added 2026-12-18: no Apple/Mac collection exists and
-    # laptop (50) + desktop (22) + mini-pcs (68) held no Mac that day, so
-    # mac reads those three feeds, recognised Macs only.
 
   allit:
     product_parser: allit
@@ -622,7 +445,6 @@ shops:
       mac: https://www.allithypermarket.com.my/collections/apple
     detail_categories: [gpu, cpu, ram, ssd, mb, psu, mac]
     max_detail_pages: 60
-    # Detail offers must identify their own variant, MYR price and stock.
 
   brightstar:
     require_stock: true
@@ -632,12 +454,8 @@ shops:
     home: https://brightstarcomp.com
     runner: github
     method: shopify
-    max_pages: 3   # pc-components is 415 products (2 feed pages), storage 121;
-                   # the shared pc-components feed is fetched once per run
+    max_pages: 3
     categories:
-      # No per-category collections: one mixed pc-components collection,
-      # read through product_type filters so only the tracked parts are
-      # taken (cases, coolers, fans and accessories in it are ignored).
       gpu: {handle: pc-components, product_types: [Graphic Card]}
       cpu: {handle: pc-components, product_types: [Processor]}
       ram: {handle: pc-components, product_types: [Memory]}
@@ -645,21 +463,6 @@ shops:
       mb: {handle: pc-components, product_types: [Motherboard]}
       psu: {handle: pc-components, product_types: [Power Supply]}
       mac: [laptop, desktop]
-    # Added 2026-12-16 (four-shops-per-country fast batch). Malaysian
-    # Shopify shop; verified live 2026-12-16: robots.txt allows
-    # /collections/ and /products/, feeds return MYR variant prices with
-    # real per-variant availability (pc-components 415 products / 649
-    # variants, 107 unavailable; tracked types: gpu 18, cpu 11, ram 18,
-    # mb 72, psu 23, plus ssd 23 in storage; recognised 182 in-stock listings after
-    # variant-capacity expansion). Capacity often lives only in the variant
-    # name (RAM 8/16/32GB, SSD 1/2/4TB) — run_shopify prices each variant
-    # model separately. External/portable SSDs, enclosures and demo units
-    # are rejected by recognize(). Macs added 2026-12-18: laptop (151) +
-    # desktop (26) held no Mac in-collection that day; the shop does list
-    # one MacBook Neo 8GB/256GB at MYR 2,999, but its product page sits in
-    # no collection the feed can read (checked laptop/desktop/all-product),
-    # so it lands only once the shop files it under laptop/desktop. mac
-    # reads those two feeds, recognised Macs only.
 
   idealtech:
     require_stock: true
@@ -671,15 +474,6 @@ shops:
     method: sitemap
     sitemap: https://idealtech.com.my/product-sitemap.xml
     pages_per_day: 150
-    # Only 3 standalone GPUs, all sold out as of 2026-11-19/20; category
-    # pagination is broken (page 2 returns page 1), so enumeration comes
-    # from product-sitemap.xml. LIVE BLOCKER: the runner gets HTTP 403 for
-    # every Ideal Tech page from both engines (robots.txt is 200), like
-    # Ryans — keep the config, it starts working if the block lifts.
-    # Even if reachable, two generic gaps cap the yield at 0 recognised
-    # GPUs until fixed: slug_might_be_part() rejects 'gv-r9070gaming-oc-
-    # 16gd' (no 'rx'/'radeon'), and bare MSI titles fail the gpu() hint
-    # gate without a category hint. See test_regional_malaysia.py xfails.
 
   jib:
     require_stock: true
@@ -700,27 +494,8 @@ shops:
       - https://www.jib.co.th/web/product/readProduct/84366/42/VGA--ASUS-ROG-ASTRAL-GEFORCE-RTX-5090-32GB-GDDR7-BTF-OC-EDITION
       - https://www.jib.co.th/web/product/readProduct/51233
       - https://www.jib.co.th/web/product/readProduct/60349
-      # Mac seeds probed 2026-12-18 (JIB does sell Macs, in stock):
       - https://www.jib.co.th/web/product/readProduct/84195/2449/Apple-MacBook-Air-M5-13-inch-10C-CPU-8C-GPU-16GB-512GB-SSD---Midnight
       - https://www.jib.co.th/web/product/readProduct/87884/2564/Apple-Mac-mini-M6-12C-CPU-12C-GPU-16GB-512GB-SSD
-    # Seeds refreshed 2026-11-21 (verified live, all in stock with visible
-    # prices: GALAX RTX 5070 31,900 / Gigabyte RTX 5070 Eagle 32,600 /
-    # Inno3D RTX 5070 Twin X2 31,400 / ASUS RTX 5060 Ti 16GB 31,500 THB).
-    # The Nov 2026 seeds (Leadtek T1000, Quadro A4000/RTX 6000, RTX 5050)
-    # all went N/A / OutOfStock, so JIB yielded 0 items until this refresh.
-    # Sitemap is a self-referential stub (web/sitemap.xml points to itself,
-    # 1 URL, 0 part pages); the GPU category page
-    # (web/product/product_list/3/1786) is JS-rendered via AJAX, so the
-    # generic listing reader finds nothing there, so the Ryans sitemap
-    # method cannot apply to JIB: no sitemap, and category/product pages
-    # answer 403 to plain requests (GitHub runner, 2026-12-15: all seeds
-    # 403, 0 listings). engine: browser (Chrome fingerprint, the other
-    # half of the Ryans fix) is the remaining free route; seeds widened
-    # 2026-12-15 to RTX 5080/5090 + RAM + motherboard pages found in
-    # search (MSI RTX 5080 70,900 THB in stock when crawled). If the
-    # browser engine also gets 403 on GitHub, JIB needs the home runner.
-    # A visible price of N/A yields NO item (product_parser: jib).
-    # robots.txt does not disallow readProduct.
 
   advice:
     name: Advice
@@ -733,24 +508,9 @@ shops:
     pages_per_day: 200
     engine: browser
     product_parser: advice
-    # Advice sells the full Mac range, but its sitemap only carries old
-    # /product/macbook/ + /product/imac/ slugs; the current /product/mac/
-    # range is missing from it (probed 2026-12-18), so seed current Mac
-    # pages explicitly. More seeds needed for Pro/mini/Studio coverage.
     sitemap_extra_urls:
       - https://www.advice.co.th/product/mac/macbook-air/13-6-inch-macbook-air-m5
       - https://www.advice.co.th/product/mac/imac/24-inch-imac-m4
-    # DRY-RUN PROBLEM (2026-11-20): the repo Fetcher gets HTTP 403 on the
-    # sitemap from this VM in BOTH engines (homepage itself 403s too;
-    # warm-up does not help). The URL is proven good by text fetch, and
-    # the home runner is a residential IP, so it may succeed there — the
-    # first home-runner run settles it. Fallback if it still 403s: switch
-    # to method: products with the two verified seed URLs (Palit RTX 5060
-    # Ti + PowerColor RX 6500 XT, in the PR notes).
-    # ONLINE-ONLY PRICING: the Open Graph price IS the online-only price;
-    # items are tagged note="online-only". BRANCH OFFERS EXCLUDED:
-    # robots.txt disallows /branch-a999 and /branch-u999 — never configure
-    # branch URLs.
 
   banana:
     require_stock: true
@@ -774,18 +534,6 @@ shops:
         - https://www.bnn.in.th/en/p?q=Mac+mini
         - https://www.bnn.in.th/en/p?q=iMac
         - https://www.bnn.in.th/en/p?q=Mac+Studio
-    # Added 2026-11-27. Thailand's biggest IT chain; all 6 category URLs
-    # verified live 2026-11-27 from this VM (24 products/page, ฿ prices,
-    # English "Out of stock" markers; GPU page 1: 24 products, 18 in stock
-    # after the reader fix). GPU pagination verified to page 8 (page 8
-    # empty; ~96 GPU products). The generic listing reader was fixed for
-    # these pages: the product link wraps the whole card, so the reader now
-    # checks the link itself before climbing (see parse.py). PSU category
-    # mixes cases + PSUs (PSUs appear pages 2-5); case cards yield no
-    # model, like Microless whole-PC bundles. RAM page mixes laptop RAM.
-    # robots.txt is fully open. Sitemap is a stub, so listing pages are
-    # the only discovery source. Runner is home by Jolly's no-spend
-    # decision (Actions minutes exhausted, Nov 2026).
 
   gist:
     require_stock: true
@@ -799,24 +547,6 @@ shops:
     pages_per_day: 600
     sitemap_tracked_only: true
     product_parser: gist
-    # Ryans method from 2026-12-15: read product pages from the sitemap
-    # (declared in robots.txt; index verified live: 6,291 product URLs).
-    # Listing pages cap at 48 links per category and ?page= is
-    # robots-disallowed, so listings silently truncated coverage.
-    # Only what pc-graph tracks is read, nothing else: the six component
-    # categories plus Macs. Live category counts 2026-12-16 are GPU 42,
-    # CPU 51, RAM 90, SSD 65, motherboard 215, PSU 49 = 512 useful
-    # components of the 6,291 URLs; GIST lists no Mac computers today
-    # (its Apple category is iPhone/iPad/accessories), so Macs add 0
-    # for now but are read the moment one appears.
-    # Product URLs are SKU-only (/product/GV-N5080GAMING-OC-16GD,
-    # /product/BX8071514400F), so sitemap_tracked_only recognises the
-    # tracked categories by manufacturer SKU shape (models.py
-    # slug_is_tracked_product) and never downloads a notebook, monitor,
-    # case or printer page. 600 pages/day covers every useful
-    # component daily. Unconfirmed price/stock pages yield NO item
-    # (product_parser: gist) - the generic reader otherwise reads the
-    # 5,000 THB free-shipping threshold as an RTX 5080 price.
 
   ihavecpu:
     name: iHAVECPU
@@ -829,37 +559,9 @@ shops:
     search_url: "https://ihavecpu.com/product/search/{query}"
     every_day: [gpu, cpu]
     others_every: 7
-    searches_per_day: 120   # pilot budget; raise after the first home run
+    searches_per_day: 120
     delay_seconds: 4
-    # Added 2026-12-16 (four-shops batch 2) as the Thailand backup shop.
-    # robots.txt (read via search index 2026-12-16) disallows /api,
-    # /cart, /checkout etc. but allows product/search HTML, so discovery
-    # is the search method (like Newegg/Amazon), never the API. Search
-    # pages show priced standalone parts (e.g. VGA RTX 5060 16,990 THB,
-    # 182 VGA products) alongside whole-PC bundles; only listings whose
-    # title recognises as the searched model are recorded, so bundles
-    # and notebooks cannot leak in. LIVE BLOCKER: Cloudflare answers
-    # HTTP 403 to the VM (robots.txt included, 2026-12-16), so no live
-    # yield is claimed; the residential home runner's first run settles
-    # whether it delivers. Macs are searched in the weekly rotation
-    # only - no Mac range was verified.
 
-  # ---- Mac-only Apple resellers (added 2026-12-20). Macs only: these fill
-  # the Mac column in MY/SG/IN and do NOT count toward the four-shops goal
-  # for GPU/CPU/RAM/SSD/motherboard/PSU, which they do not sell. One shared
-  # Shopify collector: the "all" catalog feed filtered at discovery to
-  # product_type Mac (never iPhone/iPad/Watch/accessories/AppleCare),
-  # conditional prices refused (EMI/monthly, cashback-effective, student,
-  # member, rebate, deposit), priced in-stock variants only count, and a
-  # Mac whose title hides its RAM gets one cached product-page read for the
-  # selected Memory (detail_categories + max_detail_pages per run).
-  # Verified locally 2026-12-20 through the browser engine (plain requests
-  # get HTTP 403 at all five, robots.txt included, like Dynacore): robots
-  # is the standard Shopify template (Allow: /, collections/products
-  # allowed, sort/filter traps disallowed; Imagine also disallows
-  # /collections/apl-ps-*, which is never read). GitHub-runner IP
-  # acceptance is unverified -- the first real daily run settles it, and a
-  # shop counts only after that run delivers priced in-stock Macs.
   machines:
     require_stock: true
     name: Machines (MY)
@@ -869,15 +571,11 @@ shops:
     runner: github
     engine: browser
     method: shopify
-    max_pages: 10   # whole catalog 1,859 products = 8 feed pages (2026-12-20)
+    max_pages: 10
     categories:
       mac: {handle: all, product_types: [Mac]}
     detail_categories: [mac]
     max_detail_pages: 40
-    # Apple Premium Partner. Local probe 2026-12-20: 186 Mac-type products,
-    # 95 priced in stock (Air/Pro/Neo/iMac/mini; no Studio in stock), only
-    # 8 name RAM+storage in the title -- the rest need the cached detail
-    # read. Same title at two prices is two RAM sizes, never merged.
 
   switchmy:
     require_stock: true
@@ -888,14 +586,11 @@ shops:
     runner: github
     engine: browser
     method: shopify
-    max_pages: 13   # whole catalog 2,646 products = 11 feed pages (2026-12-20)
+    max_pages: 13
     categories:
       mac: {handle: all, product_types: [Mac]}
     detail_categories: [mac]
     max_detail_pages: 40
-    # Largest MY Apple reseller. Local probe 2026-12-20: 139 Mac-type
-    # products, 51 priced in stock, 5 title-recognised. "trade-in" tags on
-    # Macs are a promo beside the shelf price, not the price itself.
 
   istudiosg:
     require_stock: true
@@ -906,15 +601,11 @@ shops:
     runner: github
     engine: browser
     method: shopify
-    max_pages: 10   # whole catalog 1,854 products = 8 feed pages (2026-12-20)
+    max_pages: 10
     categories:
       mac: {handle: all, product_types: [Mac]}
     detail_categories: [mac]
     max_detail_pages: 40
-    # Largest SG Apple Premium Reseller. Local probe 2026-12-20: 108
-    # Mac-type products, 90 priced in stock (incl. Mac Studio), 17
-    # title-recognised. Case/sleeve/AppleCare Mac-titled products are
-    # other product_types and are filtered out at discovery.
 
   switchsg:
     require_stock: true
@@ -925,15 +616,11 @@ shops:
     runner: github
     engine: browser
     method: shopify
-    max_pages: 7    # whole catalog 1,033 products = 5 feed pages (2026-12-20)
+    max_pages: 7
     categories:
       mac: {handle: all, product_types: [Mac]}
     detail_categories: [mac]
     max_detail_pages: 40
-    # Apple Authorised Reseller. Local probe 2026-12-20: 167 Mac-type
-    # products but only 1 priced in stock (MacBook Neo 256GB, S$999); the
-    # rest are listed out of stock. Kept so SG Mac coverage starts the
-    # moment stock returns; it delivers almost nothing today.
 
   imagine:
     require_stock: true
@@ -944,20 +631,13 @@ shops:
     runner: github
     engine: browser
     method: shopify
-    delay_seconds: 3   # a census visit saw HTTP 429; read gently
-    max_pages: 11   # whole catalog 2,204 products = 9 feed pages (2026-12-20)
+    delay_seconds: 3
+    max_pages: 11
     categories:
       mac: {handle: all, product_types: [Mac]}
     detail_categories: [mac]
     max_detail_pages: 40
-    # Apple Premium Partner (India's Mac column was empty: the four IN
-    # component shops sell no Macs). Local probe 2026-12-20: 115 Mac-type
-    # products, 50 priced in stock, 2 title-recognised. Feed variant price
-    # is the selling price; cashback-effective/EMI figures never enter it
-    # and trap titles are refused. robots disallows /collections/apl-ps-*
-    # and /pages/ -- neither is read; product pages are allowed.
 
-  # ---- shops from the first PC Graph (Feb - Jul 2026). Their old prices stay on the charts.
   potakait:
     name: PotakaIT
     region: bd
@@ -973,24 +653,8 @@ shops:
     home: https://www.primeabgb.com
     runner: github
     method: woocommerce
-    # Reactivated 2026-12-16 (was archive-only, Feb-Jul 2026 prices from
-    # the first PC Graph). Strict scope: the Store API is queried per
-    # tracked category only -- never the whole ~6,000-product feed.
-    # Verified 2026-12-16 from this VM: robots 200 (wp-json allowed),
-    # category counts gpu 634, cpu 165, ram 540, ssd 321, mb 555,
-    # psu 258 (28 feed pages/day at 100/page), sample rows in every
-    # category carry INR prices + is_in_stock and recognise; a portable
-    # SSD in the SSD category is refused by recognize(). Macs added
-    # 2026-12-18: the Apple category (2005) holds only AirPods, but the
-    # Laptop category (1580, 175 products) lists a MacBook Air M4
-    # 16GB/512GB at INR 108,018, out of stock that day -- so mac reads
-    # the Laptop category and keeps recognised Macs only (other laptops
-    # and MacBook chargers/accessories are dropped). Category IDs are
-    # pinned here; if the shop rebuilds
-    # its categories the counts in status will show it. GitHub-runner
-    # IP acceptance is unverified -- the first live run settles it.
     woocommerce_categories: {gpu: 151, cpu: 33, ram: 175, ssd: 217, mb: 362, psu: 427, mac: 1580}
-    max_pages: 10   # per category; biggest (gpu 634) needs 7
+    max_pages: 10
 
   onlyssd:
     name: OnlySSD
@@ -998,4 +662,3 @@ shops:
     currency: INR
     home: https://onlyssd.com
     method: archive
-
